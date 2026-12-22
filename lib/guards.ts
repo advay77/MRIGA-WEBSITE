@@ -11,10 +11,16 @@ export async function clientIp() {
   return resolveClientIp((name) => headerList.get(name));
 }
 
+// Browsers omit Origin on same-origin GET/HEAD (e.g. the header's fetch("/api/me")), so fall
+// back to Sec-Fetch-Site, which browsers always send and pages cannot set or forge.
 export async function sameOrigin() {
   const headerList = await headers();
   const origin = headerList.get("origin");
-  if (!origin) return process.env.NODE_ENV !== "production";
+  if (!origin) {
+    const site = headerList.get("sec-fetch-site");
+    if (site) return site === "same-origin";
+    return process.env.NODE_ENV !== "production";
+  }
   let originHost = "";
   try {
     originHost = new URL(origin).host;
