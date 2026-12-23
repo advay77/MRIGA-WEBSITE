@@ -43,6 +43,17 @@ export const MEDIA_SLOTS = [
   { id: "mira-orange", label: "Honey Peach", group: "mira", fallback: "mira/orange.png" },
   { id: "mira-beige", label: "Caramel Mocha · 1", group: "mira", fallback: "mira/beige.png" },
   { id: "mira-beige-2", label: "Caramel Mocha · 2", group: "mira", fallback: "mira/beige-2.png" },
+  // MIRA lifestyle photos (riders with the scooter): Explore gallery and the Home MIRA card.
+  { id: "mira-life-1", label: "1 · Lineup at the door", group: "mira-life", fallback: "mira/life/01.webp" },
+  { id: "mira-life-2", label: "2 · Available in 3 colours", group: "mira-life", fallback: "mira/life/02.webp" },
+  { id: "mira-life-3", label: "3 · Barbie Blush · Mira moment", group: "mira-life", fallback: "mira/life/03.webp" },
+  { id: "mira-life-4", label: "4 · Honey Peach · by the door", group: "mira-life", fallback: "mira/life/04.webp" },
+  { id: "mira-life-5", label: "5 · Caramel Mocha · two riders", group: "mira-life", fallback: "mira/life/05.webp" },
+  { id: "mira-life-6", label: "6 · Honey Peach · in the city", group: "mira-life", fallback: "mira/life/06.webp" },
+  { id: "mira-life-7", label: "7 · Caramel Mocha · side view", group: "mira-life", fallback: "mira/life/07.webp" },
+  { id: "mira-life-8", label: "8 · Barbie Blush · seated", group: "mira-life", fallback: "mira/life/08.webp" },
+  { id: "mira-life-9", label: "9 · Caramel Mocha · helmet on", group: "mira-life", fallback: "mira/life/09.webp" },
+  { id: "mira-life-10", label: "10 · Barbie Blush and Caramel Mocha", group: "mira-life", fallback: "mira/life/10.webp" },
   // RIVA and VIRA galleries: photo 1 is the cover (Home, Explore, PDF catalogue). A slot whose
   // fallback is the logo stays hidden on the site until a photo is uploaded into it.
   { id: "riva", label: "Sage Green · 1 · cover", group: "riva", fallback: "riva/grey-front.jpg" },
@@ -69,6 +80,7 @@ export const MEDIA_SLOTS = [
 export const PHOTO_GROUPS = [
   { id: "brand", title: "Brand", note: "The mark in the navigation and footer." },
   { id: "founders", title: "Founders", note: "Passport-style portraits on the About page. Upload a tall photo (about 2:3) to replace one." },
+  { id: "mira-life", title: "MIRA moments", note: "Rider photos in the MIRA gallery on Explore, in this order. The first four also rotate on the Home MIRA card. Upload a tall photo (about 3:4)." },
 ] as const;
 
 export function mediaSlot(id: string) {

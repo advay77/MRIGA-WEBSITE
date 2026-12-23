@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { useModels, useSiteContent } from "@/components/site-content";
+import { MiraGlimpse } from "@/components/mira-moments";
 import { ModelPicker } from "@/components/model-picker";
 import { MIRA_COLOURS, MIRA_COLOUR_LINE } from "@/lib/mira";
 import { RIVA_COLOURS } from "@/lib/riva";
@@ -173,9 +174,8 @@ export function HomePage() {
                       View specifications <Arrow size={14} />
                     </a>
                   </div>
-                  <a href="/mira" className="prod mira-prod" style={{ background: miraLook.wash }} aria-label="MIRA specifications">
-                    <img src="/mira/pink.png" alt={`MIRA in ${miraLook.name}`} />
-                    <span className="ptag">{miraLook.name}</span>
+                  <a href="/collection#moments-title" className="prod mira-prod mira-glimpse" style={{ background: miraLook.wash }} aria-label="See MIRA moments on Explore">
+                    <MiraGlimpse label="MIRA moments" />
                   </a>
                 </article>
               </div>

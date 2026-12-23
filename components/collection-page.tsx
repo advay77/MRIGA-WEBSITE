@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { MiraMoments } from "@/components/mira-moments";
 import { MIRA_COLOURS, MIRA_COLOUR_LINE, type MiraColourId } from "@/lib/mira";
 import { RIVA_COLOURS, type RivaColourId } from "@/lib/riva";
 import { VIRA_COLOURS, type ViraColourId } from "@/lib/vira";
@@ -175,6 +176,11 @@ export function CollectionPage() {
 </>) : null}
 </div>
 
+{visible("mira") ? (
+<div className="wrap">
+<MiraMoments />
+</div>
+) : null}
 
 <div className="wrap" style={{paddingTop: "80px"}}>
 <div className="duo">
