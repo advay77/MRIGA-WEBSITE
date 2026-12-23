@@ -142,6 +142,11 @@ model MediaAsset {
   slot      String   @id
   filename  String
   mime      String
-  bytes     Bytes
+  bytes     Bytes?
+  // Object path in the Supabase Storage bucket; set for photos uploaded straight to storage.
+  path      String?
+  size      Int?
+  width     Int?
+  height    Int?
   updatedAt DateTime @updatedAt
 }

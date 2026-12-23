@@ -11,6 +11,7 @@ import { hashPassword, verifyPassword } from "@/lib/password";
 import { CONTENT_FIELDS, CONTENT_GROUPS, mediaSlot } from "@/lib/site-copy";
 import { isStatus, NOTE_MAX, type LeadKind } from "@/lib/leads";
 import { MAX_UPLOAD_BYTES, readUpload, safeFileName } from "@/lib/uploads";
+import { MAX_DIRECT_BYTES, inspectObject, isObjectPathFor, removeObjects } from "@/lib/storage";
 import { safeNext } from "@/lib/validators";
 import { whatsappDigits } from "@/lib/whatsapp";
 import { modelKey, modelOverrideSchema } from "@/lib/models";
@@ -79,11 +80,38 @@ export async function saveMedia(form: FormData) {
   const { bytes, mime } = await readUpload(file);
   if (!mime) redirect(failed);
   const filename = safeFileName(file.name, "photo");
+  const before = await prisma.mediaAsset.findUnique({ where: { slot: slot.id }, select: { path: true } });
   await prisma.mediaAsset.upsert({
     where: { slot: slot.id },
-    create: { slot: slot.id, filename, mime, bytes },
-    update: { filename, mime, bytes },
+    create: { slot: slot.id, filename, mime, bytes, size: file.size },
+    update: { filename, mime, bytes, size: file.size, path: null, width: null, height: null },
   });
+  if (before?.path) await removeObjects([before.path]);
+  updateTag(SITE_CONTENT_TAG);
+  redirect(`${home}&saved=${slot.id}&t=${Date.now()}#photo-${slot.id}`);
+}
+
+// Step 3 of a direct upload (see app/api/admin/media/sign): the file is already in the bucket.
+// Check its real bytes and size there, then point the slot at it and drop the old object.
+export async function commitMedia(input: { slot: string; path: string; name: string; width?: number; height?: number }) {
+  if (!(await requireAdmin())) redirect("/admin/login");
+  const slot = mediaSlot(String(input.slot || ""));
+  if (!slot) redirect("/admin?section=photos&saved=photo-error");
+  const home = slotHome(slot.group);
+  const failed = `${home}&saved=photo-error&slot=${slot.id}#photo-${slot.id}`;
+  const path = String(input.path || "");
+  if (!isObjectPathFor(slot.id, path)) redirect(failed);
+  const stored = await inspectObject(path);
+  if (!stored?.mime || stored.size < 1 || stored.size > MAX_DIRECT_BYTES) {
+    await removeObjects([path]);
+    redirect(failed);
+  }
+  const dimension = (value: unknown) => (Number.isInteger(value) && Number(value) > 0 && Number(value) < 20000 ? Number(value) : null);
+  const filename = safeFileName(String(input.name || ""), "photo");
+  const before = await prisma.mediaAsset.findUnique({ where: { slot: slot.id }, select: { path: true } });
+  const data = { filename, mime: stored.mime, bytes: null, path, size: stored.size, width: dimension(input.width), height: dimension(input.height) };
+  await prisma.mediaAsset.upsert({ where: { slot: slot.id }, create: { slot: slot.id, ...data }, update: data });
+  if (before?.path && before.path !== path) await removeObjects([before.path]);
   updateTag(SITE_CONTENT_TAG);
   redirect(`${home}&saved=${slot.id}&t=${Date.now()}#photo-${slot.id}`);
 }
@@ -94,7 +122,9 @@ export async function removeMedia(form: FormData) {
   if (!(await requireAdmin())) redirect("/admin/login");
   const slot = mediaSlot(String(form.get("slot") || ""));
   if (!slot) redirect("/admin?section=photos");
+  const before = await prisma.mediaAsset.findUnique({ where: { slot: slot.id }, select: { path: true } });
   await prisma.mediaAsset.deleteMany({ where: { slot: slot.id } });
+  if (before?.path) await removeObjects([before.path]);
   updateTag(SITE_CONTENT_TAG);
   const home = slotHome(slot.group);
   redirect(`${home}&saved=removed-${slot.id}&t=${Date.now()}#photo-${slot.id}`);

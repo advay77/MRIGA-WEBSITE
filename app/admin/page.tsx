@@ -11,6 +11,7 @@ import { prisma } from "@/lib/db";
 import type { Prisma } from "@prisma/client";
 import { CONTENT_FIELDS, CONTENT_GROUPS, MEDIA_SLOTS, PHOTO_GROUPS, type ContentKey } from "@/lib/site-copy";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/uploads";
+import { MAX_DIRECT_BYTES, MAX_DIRECT_LABEL, storageEnabled } from "@/lib/storage";
 import { whatsappLink } from "@/lib/whatsapp";
 import "./admin.css";
 import { ConfirmSubmit, PhotoPicker, SubmitButton } from "@/components/admin-controls";
@@ -212,6 +213,8 @@ const accountSelect = { id: true, createdAt: true, lastLoginAt: true, name: true
 const loginSelect = { id: true, createdAt: true, role: true, method: true, success: true, identifier: true, ip: true, userAgent: true, user: { select: { name: true } } } as const;
 
 export default async function Page({ searchParams }: { searchParams: Promise<Params> }) {
+  // Photos go straight to Supabase Storage when it is configured (no 4MB limit).
+  const direct = storageEnabled();
   await ensureAdmin();
   const session = await requireSessionLookup();
   if (!session || session.user.role !== "ADMIN") redirect("/admin/login");
@@ -606,7 +609,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
                         <b>{slot.label}{uploadedAt ? <em className="slot-tag on">Uploaded</em> : <em className="slot-tag">Built-in</em>}</b>
                         <form action={saveMedia} className="photo-form">
                           <input type="hidden" name="slot" value={slot.id} />
-                          <PhotoPicker current={`/media/${slot.id}?v=${version}`} maxBytes={MAX_UPLOAD_BYTES} maxLabel={MAX_UPLOAD_LABEL} />
+                          <PhotoPicker current={`/media/${slot.id}?v=${version}`} slot={slot.id} direct={direct} maxBytes={direct ? MAX_DIRECT_BYTES : MAX_UPLOAD_BYTES} maxLabel={direct ? MAX_DIRECT_LABEL : MAX_UPLOAD_LABEL} />
                         </form>
                         {uploadedAt ? (
                           <form action={removeMedia}>
@@ -616,7 +619,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
                         ) : null}
                         {params.saved === slot.id ? <p className="desk-note" role="status">Photo saved. It is live now.</p> : null}
                         {params.saved === `removed-${slot.id}` ? <p className="desk-note" role="status">Back to the built-in photo.</p> : null}
-                        {params.saved === "photo-error" && params.slot === slot.id ? <p className="desk-note bad" role="alert">Use a JPG, PNG, or WEBP under {MAX_UPLOAD_LABEL}.</p> : null}
+                        {params.saved === "photo-error" && params.slot === slot.id ? <p className="desk-note bad" role="alert">Use a JPG, PNG, or WEBP under {direct ? MAX_DIRECT_LABEL : MAX_UPLOAD_LABEL}.</p> : null}
                       </div>
                     );
                   })}

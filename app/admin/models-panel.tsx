@@ -8,6 +8,7 @@ import { getModels, modelKey, modelSlots } from "@/lib/models";
 import { CONTENT_FIELDS, CONTENT_GROUPS, type ContentKey } from "@/lib/site-copy";
 import { MODEL_IDS, SPECS, isModelId, type ModelId } from "@/lib/specs";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/uploads";
+import { MAX_DIRECT_BYTES, MAX_DIRECT_LABEL, storageEnabled } from "@/lib/storage";
 
 type Query = { model?: string; saved?: string; field?: string; slot?: string; t?: string };
 
@@ -23,6 +24,8 @@ const FIELD_ERRORS: Record<string, string> = {
 const STATUS_PRESETS = ["Star product", "On sale now", "Coming soon", "Launching soon", "Pre-booking open", "Sold out"];
 
 export async function ModelsPanel({ query }: { query: Query }) {
+  // Photos go straight to Supabase Storage when it is configured (no 4MB limit).
+  const direct = storageEnabled();
   const id: ModelId = query.model && isModelId(query.model) ? query.model : "mira";
   const accSlots = Array.from({ length: ACCESSORY_ROWS }, (_, index) => accessorySlotId(id, index + 1));
   const [{ specs, photos, accessories }, content, uploads, override, accOverride] = await Promise.all([
@@ -86,7 +89,7 @@ export async function ModelsPanel({ query }: { query: Query }) {
                 <b>{slot.label}{has ? <em className="slot-tag on">Uploaded</em> : builtIn ? <em className="slot-tag">Built-in</em> : <em className="slot-tag off">Empty</em>}</b>
                 <form action={saveMedia} className="photo-form">
                   <input type="hidden" name="slot" value={slot.id} />
-                  <PhotoPicker current={has || builtIn ? `/media/${slot.id}?v=${stamp(slot.id)}` : ""} maxBytes={MAX_UPLOAD_BYTES} maxLabel={MAX_UPLOAD_LABEL} />
+                  <PhotoPicker current={has || builtIn ? `/media/${slot.id}?v=${stamp(slot.id)}` : ""} slot={slot.id} direct={direct} maxBytes={direct ? MAX_DIRECT_BYTES : MAX_UPLOAD_BYTES} maxLabel={direct ? MAX_DIRECT_LABEL : MAX_UPLOAD_LABEL} />
                 </form>
                 {has ? (
                   <form action={removeMedia}>
@@ -96,7 +99,7 @@ export async function ModelsPanel({ query }: { query: Query }) {
                 ) : null}
                 {query.saved === slot.id ? <p className="desk-note" role="status">Photo saved. It is live now.</p> : null}
                 {query.saved === `removed-${slot.id}` ? <p className="desk-note" role="status">{builtIn ? "Back to the built-in photo." : "Removed from the site."}</p> : null}
-                {query.saved === "photo-error" && query.slot === slot.id ? <p className="desk-note bad" role="alert">Use a JPG, PNG, or WEBP under {MAX_UPLOAD_LABEL}.</p> : null}
+                {query.saved === "photo-error" && query.slot === slot.id ? <p className="desk-note bad" role="alert">Use a JPG, PNG, or WEBP under {direct ? MAX_DIRECT_LABEL : MAX_UPLOAD_LABEL}.</p> : null}
               </div>
             );
           })}
@@ -175,7 +178,7 @@ export async function ModelsPanel({ query }: { query: Query }) {
                 <b>{item.n} · {item.name || "Empty row"}{has ? <em className="slot-tag on">Uploaded</em> : <em className="slot-tag off">Icon</em>}</b>
                 <form action={saveMedia} className="photo-form">
                   <input type="hidden" name="slot" value={slotId} />
-                  <PhotoPicker current={has ? `/media/${slotId}?v=${stamp(slotId)}` : ""} maxBytes={MAX_UPLOAD_BYTES} maxLabel={MAX_UPLOAD_LABEL} />
+                  <PhotoPicker current={has ? `/media/${slotId}?v=${stamp(slotId)}` : ""} slot={slotId} direct={direct} maxBytes={direct ? MAX_DIRECT_BYTES : MAX_UPLOAD_BYTES} maxLabel={direct ? MAX_DIRECT_LABEL : MAX_UPLOAD_LABEL} />
                 </form>
                 {has ? (
                   <form action={removeMedia}>
@@ -185,7 +188,7 @@ export async function ModelsPanel({ query }: { query: Query }) {
                 ) : null}
                 {query.saved === slotId ? <p className="desk-note" role="status">Photo saved. It is live now.</p> : null}
                 {query.saved === `removed-${slotId}` ? <p className="desk-note" role="status">Removed. The icon shows instead.</p> : null}
-                {query.saved === "photo-error" && query.slot === slotId ? <p className="desk-note bad" role="alert">Use a JPG, PNG, or WEBP under {MAX_UPLOAD_LABEL}.</p> : null}
+                {query.saved === "photo-error" && query.slot === slotId ? <p className="desk-note bad" role="alert">Use a JPG, PNG, or WEBP under {direct ? MAX_DIRECT_LABEL : MAX_UPLOAD_LABEL}.</p> : null}
               </div>
             );
           })}

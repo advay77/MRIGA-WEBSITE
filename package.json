@@ -9,6 +9,7 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "admin:password": "node --env-file-if-exists=.env scripts/set-admin-password.mjs",
+    "media:to-storage": "node --env-file-if-exists=.env scripts/media-to-storage.mjs",
     "postinstall": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "db:new-migration": "prisma migrate dev",

@@ -2,6 +2,17 @@ import type { NextConfig } from "next";
 
 const production = process.env.NODE_ENV === "production";
 
+// Supabase Storage holds uploaded photos: /media/<slot> redirects there (img-src) and the
+// admin desk uploads straight to it (connect-src).
+const storage = (() => {
+  try {
+    return process.env.SUPABASE_URL ? new URL(process.env.SUPABASE_URL).origin : "";
+  } catch {
+    return "";
+  }
+})();
+const withStorage = (sources: string) => (storage ? `${sources} ${storage}` : sources);
+
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
@@ -18,10 +29,10 @@ const securityHeaders = [
       "default-src 'self'",
       production ? "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com" : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com",
       "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: blob:",
+      withStorage("img-src 'self' data: blob:"),
       "media-src 'self'",
       "font-src 'self'",
-      "connect-src 'self' https://challenges.cloudflare.com",
+      withStorage("connect-src 'self' https://challenges.cloudflare.com"),
       // Google Maps on Contact; Cloudflare Turnstile on logins and forms.
       "frame-src https://www.google.com https://maps.google.com https://challenges.cloudflare.com",
       "frame-ancestors 'none'",

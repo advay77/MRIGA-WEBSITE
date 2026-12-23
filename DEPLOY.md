@@ -112,6 +112,22 @@ For localhost, `.env` uses Cloudflare's public test keys (`1x0000000000000000000
 
 ---
 
+## 6b. Photo storage (Supabase Storage, recommended)
+
+Without this, uploaded photos are kept in Postgres and must be under 4MB (Vercel's request limit). With it, the admin desk puts photos straight into a storage bucket (up to 25MB) and `/media/<slot>` redirects to Supabase's CDN. Page URLs do not change.
+
+1. Supabase → **SQL Editor**, run once:
+   ```sql
+   insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+   values ('mriga-media', 'mriga-media', true, 26214400, array['image/jpeg', 'image/png', 'image/webp'])
+   on conflict (id) do nothing;
+   ```
+   The bucket is public to read only. Uploads need a signed URL, which only a signed-in admin can get.
+2. Supabase → **Project Settings → API**: copy the **Project URL** and the **service_role** key.
+3. Vercel → Settings → Environment Variables: add `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (Production). Never prefix them with `NEXT_PUBLIC_`.
+4. **Redeploy** (the storage address is built into the Content-Security-Policy).
+5. Optional, to empty the photos already in Postgres: put the same two values and the production `DATABASE_URL` in `.env` locally, then `npm run media:to-storage`. It can be run again safely.
+
 ## 7. After launch
 
 - **WhatsApp number:** Admin → Website text → Showroom → WhatsApp number (country code + digits, e.g. `917303042004`). It drives the floating button, the button after login, and the buttons after a test ride or dealer enquiry.
