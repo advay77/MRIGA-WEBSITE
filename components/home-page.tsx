@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import Link from "next/link";
 import { useModels, useSiteContent } from "@/components/site-content";
 import { MiraGlimpse } from "@/components/mira-moments";
 import { ModelPicker } from "@/components/model-picker";
@@ -107,7 +108,7 @@ export function HomePage() {
                 <h2 className="h2">VIRA, RIVA, and MIRA.</h2>
                 <p className="sub">MIRA is on sale now. VIRA and RIVA bring a full mobile app and keyless entry.</p>
               </div>
-              <a href="/collection" className="tlink">Compare All Models <Arrow size={14} /></a>
+              <Link href="/collection" className="tlink">Compare All Models <Arrow size={14} /></Link>
             </div>
             <div className="coll">
               <article className="card lift big rv-s">
@@ -174,7 +175,7 @@ export function HomePage() {
                       View specifications <Arrow size={14} />
                     </a>
                   </div>
-                  <a href="/collection#moments-title" className="prod mira-prod mira-glimpse" style={{ background: miraLook.wash }} aria-label="See MIRA moments on Explore">
+                  <a href="/mira" className="prod mira-prod mira-glimpse" style={{ background: miraLook.wash }} aria-label="MIRA specifications and accessories">
                     <MiraGlimpse label="MIRA moments" />
                   </a>
                 </article>

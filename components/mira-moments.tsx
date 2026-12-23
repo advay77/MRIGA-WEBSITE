@@ -33,7 +33,7 @@ export function MiraViews() {
 
 // A masonry grid of photos. Tapping one opens it full screen
 // (native <dialog>: Esc closes, focus stays inside), with arrows, arrow keys and swipe.
-function PhotoGallery({ photos, id, kicker, title, sub }: { photos: readonly Photo[]; id: string; kicker: string; title: string; sub: string }) {
+export function PhotoGallery({ photos, id, kicker, title, sub, variant }: { photos: readonly Photo[]; id: string; kicker: string; title: string; sub: string; variant?: "lookbook" }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState<number | null>(null);
   const touchX = useRef<number | null>(null);
@@ -59,7 +59,7 @@ function PhotoGallery({ photos, id, kicker, title, sub }: { photos: readonly Pho
   const photo = open === null ? null : photos[open];
 
   return (
-    <section className="moments" aria-labelledby={id}>
+    <section className={variant ? `moments ${variant}` : "moments"} aria-labelledby={id}>
       <div className="moments-head">
         <div className="kicker">{kicker}</div>
         <h2 className="h2" id={id}>{title}</h2>
@@ -67,7 +67,7 @@ function PhotoGallery({ photos, id, kicker, title, sub }: { photos: readonly Pho
       </div>
       <div className="moments-grid">
         {photos.map((item, index) => (
-          <button key={item.src} type="button" className="moment" onClick={() => show(index)} aria-label={`Open photo ${index + 1} of ${count}: ${item.alt}`}>
+          <button key={item.src} type="button" className="moment" data-reveal={variant ? "" : undefined} style={variant ? { ["--i" as string]: index % 3 } : undefined} onClick={() => show(index)} aria-label={`Open photo ${index + 1} of ${count}: ${item.alt}`}>
             <img src={item.src} alt={item.alt} loading={index < 3 ? "eager" : "lazy"} decoding="async" />
           </button>
         ))}

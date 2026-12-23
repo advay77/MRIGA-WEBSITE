@@ -56,8 +56,9 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
   const [check, setCheck] = useState(0);
 
   const openBook = useCallback((next?: Model) => {
-    // On /riva or /vira, the booking form starts on that model.
-    const fromPage: Model | null = pathname === "/riva" ? "RIVA" : pathname === "/vira" ? "VIRA" : pathname === "/mira" ? "MIRA" : null;
+    // On a model's page or its Explore lookbook, the booking form starts on that model.
+    const slug = pathname.replace(/^\/collection\//, "/");
+    const fromPage: Model | null = slug === "/riva" ? "RIVA" : slug === "/vira" ? "VIRA" : slug === "/mira" ? "MIRA" : null;
     const pick = next ?? fromPage;
     if (pick) setModel(pick);
     setDone(false);

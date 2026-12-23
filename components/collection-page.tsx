@@ -1,8 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
-import { MiraMoments } from "@/components/mira-moments";
-import { MIRA_COLOURS, MIRA_COLOUR_LINE, type MiraColourId } from "@/lib/mira";
+import { MIRA_COLOURS, MIRA_COLOUR_LINE, MIRA_MOMENTS, type MiraColourId } from "@/lib/mira";
 import { RIVA_COLOURS, type RivaColourId } from "@/lib/riva";
 import { VIRA_COLOURS, type ViraColourId } from "@/lib/vira";
 import { useModels, useSiteContent } from "@/components/site-content";
@@ -40,7 +40,7 @@ export function CollectionPage() {
 <h1 className="h1 mixed"><span className="ln"><span>VIRA, RIVA,</span></span><span className="ln"><span>and MIRA</span></span></h1>
 <p className="ital fade-up d1">MIRA is on sale now.</p>
 </div>
-<p className="lead fade-up d2" style={{fontSize: "15px"}}>MIRA is our star scooter, on sale in {MIRA_COLOUR_LINE}. RIVA and VIRA add a full mobile app and keyless entry: see the full specifications on each model&apos;s page.</p>
+<p className="lead fade-up d2" style={{fontSize: "15px"}}>MIRA is our star scooter, on sale in {MIRA_COLOUR_LINE}. RIVA and VIRA add a full mobile app and keyless entry. Open a model to see it in photos.</p>
 </div>
 <div className="filters fade-up d3">
 <div className="tabs" role="group" aria-label="Filter models">
@@ -89,7 +89,7 @@ export function CollectionPage() {
 <p className="mtag">{specs.vira.tagline}</p>
 <p className="desc" style={{marginTop: "18px"}}>{specs.vira.summary}</p>
 <div className="m-acts">
-<a href={`/vira?colour=${vira.id}`} className="btn btn-p btn-sm">Explore VIRA</a>
+<Link href="/collection/vira" className="btn btn-p btn-sm">Explore VIRA</Link>
 <a href="#book" className="btn btn-d btn-sm">Book Test Ride</a>
 <a href="#book" className="btn btn-l btn-sm">Enquire</a>
 </div>
@@ -131,7 +131,7 @@ export function CollectionPage() {
 <p className="mtag">{specs.riva.tagline}</p>
 <p className="desc" style={{marginTop: "18px"}}>{specs.riva.summary}</p>
 <div className="m-acts">
-<a href={`/riva?colour=${riva.id}`} className="btn btn-p btn-sm">Explore RIVA</a>
+<Link href="/collection/riva" className="btn btn-p btn-sm">Explore RIVA</Link>
 <a href="#book" className="btn btn-d btn-sm">Book Test Ride</a>
 <a href="#book" className="btn btn-l btn-sm">Enquire</a>
 </div>
@@ -167,8 +167,17 @@ export function CollectionPage() {
 <div className="m-li"><span className="feat-ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2" y="7" width="18" height="10" rx="2"></rect><path d="M22 11v2"></path></svg></span><div><h4>Lead-acid · {content.leadPrice}</h4><p>{content.leadDetail}</p></div></div>
 <div className="m-li"><span className="feat-ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></span><div><h4>Colours</h4><p>{MIRA_COLOUR_LINE[0].toUpperCase() + MIRA_COLOUR_LINE.slice(1)}.</p></div></div>
 </div>
+<Link href="/collection/mira" className="m-moments">
+<span className="m-moments-pics">
+{MIRA_MOMENTS.slice(2, 6).map((item) => (
+// eslint-disable-next-line @next/next/no-img-element -- dynamic /media route
+<img key={item.src} src={item.src} alt="" loading="lazy" decoding="async" />
+))}
+</span>
+<span><b>MIRA moments</b><small>{MIRA_MOMENTS.length} rider photos · open the lookbook</small></span>
+</Link>
 <div className="m-acts">
-<a href={`/mira?colour=${mira.id}`} className="btn btn-p btn-sm">MIRA specifications</a>
+<Link href="/collection/mira" className="btn btn-p btn-sm">Explore MIRA</Link>
 <a href="#book" className="btn btn-d btn-sm">Book Test Ride</a>
 <a href="#book" className="btn btn-l btn-sm">Enquire</a>
 </div>
@@ -177,11 +186,6 @@ export function CollectionPage() {
 </>) : null}
 </div>
 
-{visible("mira") ? (
-<div className="wrap">
-<MiraMoments />
-</div>
-) : null}
 
 <div className="wrap" style={{paddingTop: "80px"}}>
 <div className="duo">
