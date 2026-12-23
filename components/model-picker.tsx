@@ -8,7 +8,7 @@ import { RIVA_COLOURS, type RivaColourId } from "@/lib/riva";
 import { VIRA_COLOURS, type ViraColourId } from "@/lib/vira";
 import type { ModelId, ModelSpec } from "@/lib/specs";
 
-const ORDER: ModelId[] = ["riva", "mira", "vira"];
+const ORDER: ModelId[] = ["vira", "riva", "mira"];
 
 // Reads a specification row by label (e.g. "Top speed"), as edited in the admin Models section.
 function row(spec: ModelSpec, label: RegExp) {

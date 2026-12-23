@@ -8,9 +8,9 @@ import { useModels, useSiteContent } from "@/components/site-content";
 
 const TABS = [
   { key: "all", label: "All" },
+  { key: "vira", label: "VIRA" },
   { key: "riva", label: "RIVA" },
   { key: "mira", label: "MIRA" },
-  { key: "vira", label: "VIRA" },
 ];
 
 export function CollectionPage() {
@@ -35,10 +35,10 @@ export function CollectionPage() {
 <div className="phead-grid">
 <div>
 <span className="eyebrow fade-up"><span className="dot"></span>Explore</span>
-<h1 className="h1 mixed"><span className="ln"><span>RIVA, MIRA,</span></span><span className="ln"><span>and VIRA</span></span></h1>
+<h1 className="h1 mixed"><span className="ln"><span>VIRA, RIVA,</span></span><span className="ln"><span>and MIRA</span></span></h1>
 <p className="ital fade-up d1">MIRA is on sale now.</p>
 </div>
-<p className="lead fade-up d2" style={{fontSize: "15px"}}>MIRA is our star scooter, on sale in {MIRA_COLOUR_LINE}. RIVA and VIRA add a full mobile app and keyless entry: see the full specifications on each model's page.</p>
+<p className="lead fade-up d2" style={{fontSize: "15px"}}>MIRA is our star scooter, on sale in {MIRA_COLOUR_LINE}. RIVA and VIRA add a full mobile app and keyless entry: see the full specifications on each model&apos;s page.</p>
 </div>
 <div className="filters fade-up d3">
 <div className="tabs" role="group" aria-label="Filter models">
@@ -52,10 +52,53 @@ export function CollectionPage() {
 
 <div className="wrap models">
 
-{visible("riva") ? (<>
-<article className="model">
+{visible("vira") ? (<>
+<article className="model dark">
 <div className="m-media">
-<div className="m-top"><span className="series">RIVA</span><span className="idx">01</span></div>
+<div className="m-top"><span className="series">VIRA</span><span className="idx">01</span></div>
+<div className="m-img has-photo" style={{ background: vira.wash }}>
+<img className="mira-shot" src={vira.shots[0]} alt={`VIRA in ${vira.name}`} />
+<div className="mira-switch">
+{VIRA_COLOURS.map((item) => (
+<button key={item.id} type="button" className={item.id === vira.id ? "on" : undefined} style={{ background: item.swatch }} aria-label={item.name} onClick={() => setViraColour(item.id)} />
+))}
+</div>
+<svg viewBox="0 0 420 300" aria-hidden="true">
+<path className="beam" d="M318 58 L420 34 L420 86 Z" fill="#E0602A" opacity=".3"></path>
+<g className="spin"><circle cx="96" cy="236" r="44" fill="#0b0b0e"></circle><circle cx="96" cy="236" r="27" fill="#3a3a42"></circle><path d="M96 211v50M71 236h50M78 218l36 36M114 218l-36 36" stroke="#E0602A" strokeWidth="3"></path></g>
+<g className="spin"><circle cx="318" cy="236" r="44" fill="#0b0b0e"></circle><circle cx="318" cy="236" r="27" fill="#3a3a42"></circle><path d="M318 211v50M293 236h50M300 218l36 36M336 218l-36 36" stroke="#E0602A" strokeWidth="3"></path></g>
+<path d="M40 200 L70 140 L150 120 L214 126 C226 160 236 184 270 190 L290 198 C266 222 140 230 46 214 Z" fill="#2a2a30"></path>
+<path d="M80 176 L200 160" stroke="#E0602A" strokeWidth="3"></path>
+<path d="M140 196 L268 192 L272 206 L140 212 Z" fill="#1c1c22"></path>
+<path d="M258 198 L276 100 L296 62 L316 70 L296 130 L306 206 Z" fill="#2a2a30"></path>
+<path d="M264 214 L290 190 L350 192 L366 216 L346 216 L330 202 L290 202 L280 216 Z" fill="#2a2a30"></path>
+<path d="M90 120 L200 108 L214 118 L100 128 Z" fill="#111"></path>
+<path d="M296 64 L286 34M258 36 L320 30" stroke="#9a9aa4" strokeWidth="6" strokeLinecap="round"></path>
+<path d="M300 58 L322 52 L318 66 Z" fill="#E0602A"></path>
+</svg>
+</div>
+<div className="m-stats">
+<div><div className="cap">Status</div><div className="num">Next</div></div>
+</div>
+</div>
+<div className="m-body">
+<div className="kicker">{specs.vira.status}</div>
+<h2>VIRA</h2>
+<p className="mtag">{specs.vira.tagline}</p>
+<p className="desc" style={{marginTop: "18px"}}>{specs.vira.summary}</p>
+<div className="m-acts">
+<a href={`/vira?colour=${vira.id}`} className="btn btn-p btn-sm">Explore VIRA</a>
+<a href="#book" className="btn btn-d btn-sm">Book Test Ride</a>
+<a href="#book" className="btn btn-l btn-sm">Enquire</a>
+</div>
+</div>
+</article>
+</>) : null}
+
+{visible("riva") ? (<>
+<article className="model flip">
+<div className="m-media">
+<div className="m-top"><span className="series">RIVA</span><span className="idx">02</span></div>
 <div className="m-img has-photo" style={{ background: riva.wash }}>
 <img className="mira-shot" src={riva.shots[0]} alt={`RIVA in ${riva.name}`} />
 <div className="mira-switch">
@@ -95,9 +138,9 @@ export function CollectionPage() {
 </>) : null}
 
 {visible("mira") ? (<>
-<article className="model flip">
+<article className="model">
 <div className="m-media">
-<div className="m-top"><span className="series">Star Product · MIRA</span><span className="idx">02</span></div>
+<div className="m-top"><span className="series">Star Product · MIRA</span><span className="idx">03</span></div>
 <div className="m-img" style={{background: mira.wash}}>
 <img className="mira-shot" src={mira.shots[0]} alt={`MIRA in ${mira.name}`} />
 <div className="mira-switch">
@@ -124,49 +167,6 @@ export function CollectionPage() {
 </div>
 <div className="m-acts">
 <a href={`/mira?colour=${mira.id}`} className="btn btn-p btn-sm">MIRA specifications</a>
-<a href="#book" className="btn btn-d btn-sm">Book Test Ride</a>
-<a href="#book" className="btn btn-l btn-sm">Enquire</a>
-</div>
-</div>
-</article>
-</>) : null}
-
-{visible("vira") ? (<>
-<article className="model dark">
-<div className="m-media">
-<div className="m-top"><span className="series">VIRA</span><span className="idx">03</span></div>
-<div className="m-img has-photo" style={{ background: vira.wash }}>
-<img className="mira-shot" src={vira.shots[0]} alt={`VIRA in ${vira.name}`} />
-<div className="mira-switch">
-{VIRA_COLOURS.map((item) => (
-<button key={item.id} type="button" className={item.id === vira.id ? "on" : undefined} style={{ background: item.swatch }} aria-label={item.name} onClick={() => setViraColour(item.id)} />
-))}
-</div>
-<svg viewBox="0 0 420 300" aria-hidden="true">
-<path className="beam" d="M318 58 L420 34 L420 86 Z" fill="#E0602A" opacity=".3"></path>
-<g className="spin"><circle cx="96" cy="236" r="44" fill="#0b0b0e"></circle><circle cx="96" cy="236" r="27" fill="#3a3a42"></circle><path d="M96 211v50M71 236h50M78 218l36 36M114 218l-36 36" stroke="#E0602A" strokeWidth="3"></path></g>
-<g className="spin"><circle cx="318" cy="236" r="44" fill="#0b0b0e"></circle><circle cx="318" cy="236" r="27" fill="#3a3a42"></circle><path d="M318 211v50M293 236h50M300 218l36 36M336 218l-36 36" stroke="#E0602A" strokeWidth="3"></path></g>
-<path d="M40 200 L70 140 L150 120 L214 126 C226 160 236 184 270 190 L290 198 C266 222 140 230 46 214 Z" fill="#2a2a30"></path>
-<path d="M80 176 L200 160" stroke="#E0602A" strokeWidth="3"></path>
-<path d="M140 196 L268 192 L272 206 L140 212 Z" fill="#1c1c22"></path>
-<path d="M258 198 L276 100 L296 62 L316 70 L296 130 L306 206 Z" fill="#2a2a30"></path>
-<path d="M264 214 L290 190 L350 192 L366 216 L346 216 L330 202 L290 202 L280 216 Z" fill="#2a2a30"></path>
-<path d="M90 120 L200 108 L214 118 L100 128 Z" fill="#111"></path>
-<path d="M296 64 L286 34M258 36 L320 30" stroke="#9a9aa4" strokeWidth="6" strokeLinecap="round"></path>
-<path d="M300 58 L322 52 L318 66 Z" fill="#E0602A"></path>
-</svg>
-</div>
-<div className="m-stats">
-<div><div className="cap">Status</div><div className="num">Next</div></div>
-</div>
-</div>
-<div className="m-body">
-<div className="kicker">{specs.vira.status}</div>
-<h2>VIRA</h2>
-<p className="mtag">{specs.vira.tagline}</p>
-<p className="desc" style={{marginTop: "18px"}}>{specs.vira.summary}</p>
-<div className="m-acts">
-<a href={`/vira?colour=${vira.id}`} className="btn btn-p btn-sm">Explore VIRA</a>
 <a href="#book" className="btn btn-d btn-sm">Book Test Ride</a>
 <a href="#book" className="btn btn-l btn-sm">Enquire</a>
 </div>

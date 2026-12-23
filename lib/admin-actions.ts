@@ -28,6 +28,7 @@ export async function saveSiteContent(form: FormData) {
     let value = typeof raw === "string" ? raw.replace(/[<>]/g, "").trim().slice(0, 600) : "";
     if (field.key === "phoneHref") value = value.replace(/[^\d+]/g, "").slice(0, 16);
     if (field.key === "whatsapp") value = whatsappDigits(value).slice(0, 15);
+    if ((field.key === "onlinePhone" || field.key === "servicePhone") && value.replace(/\D/g, "").length < 10) value = "";
     if (field.key === "instagram" && value && !/^https:\/\/(www\.)?instagram\.com\//.test(value)) value = field.fallback;
     // A malformed address would produce a broken mailto: link on Contact; drop it instead.
     if (field.key === "email" && value && !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(value)) value = "";

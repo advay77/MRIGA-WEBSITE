@@ -17,7 +17,8 @@ function Arrow({ size = 16 }: { size?: number }) {
 export function HomePage() {
   const content = useSiteContent();
   const { specs } = useModels();
-  const viraLook = VIRA_COLOURS[0];
+  // RIVA's first colour holds its cover photo (the one used on Explore and the PDF catalogue).
+  const rivaLook = RIVA_COLOURS[0];
   const miraLook = MIRA_COLOURS[0];
 
   return (
@@ -90,7 +91,7 @@ export function HomePage() {
             <div className="mq">
               {[0, 1].map((copy) => (
                 <span key={copy}>
-                  MIRA by MRIGA <i /> Star Product <i /> Pink · Orange · Brown Beige <i /> Up to 85 km <i /> Rohini, New Delhi <i />
+                  MIRA by MRIGA <i /> Star Product <i /> Barbie Blush · Honey Peach · Caramel Mocha <i /> Up to 85 km <i /> Rohini, New Delhi <i />
                 </span>
               ))}
             </div>
@@ -102,8 +103,8 @@ export function HomePage() {
             <div className="sec-head rv">
               <div>
                 <div className="kicker">The scooters</div>
-                <h2 className="h2">RIVA, MIRA, and VIRA.</h2>
-                <p className="sub">MIRA is on sale now. RIVA and VIRA bring a full mobile app and keyless entry.</p>
+                <h2 className="h2">VIRA, RIVA, and MIRA.</h2>
+                <p className="sub">MIRA is on sale now. VIRA and RIVA bring a full mobile app and keyless entry.</p>
               </div>
               <a href="/collection" className="tlink">Compare All Models <Arrow size={14} /></a>
             </div>
@@ -111,22 +112,52 @@ export function HomePage() {
               <article className="card lift big rv-s">
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
                   <div>
-                    <span className="tag">{specs.riva.status}</span>
-                    <h3 className="mname">RIVA</h3>
-                    <p className="mtag">{specs.riva.tagline}</p>
+                    <span className="tag">{specs.vira.status}</span>
+                    <h3 className="mname">VIRA</h3>
+                    <p className="mtag">{specs.vira.tagline}</p>
                   </div>
                   <div style={{ textAlign: "right" }}>
                     <div className="foot-note" style={{ marginBottom: 8 }}>Aesthetic</div>
-                    <div className="swatches">{RIVA_COLOURS.map((item) => <i key={item.id} style={{ background: item.swatch }} />)}</div>
+                    <div className="swatches">{VIRA_COLOURS.map((item) => <i key={item.id} style={{ background: item.swatch }} />)}</div>
                   </div>
                 </div>
-                <p className="desc">{specs.riva.summary}</p>
+                <p className="desc">{specs.vira.summary}</p>
                 <div className="card-foot">
-                  <a href="/riva" className="btn btn-d btn-sm">Explore RIVA <Arrow size={14} /></a>
+                  <a href="/vira" className="btn btn-d btn-sm">Explore VIRA <Arrow size={14} /></a>
                 </div>
               </article>
 
               <div className="stack">
+                <article className="card lift mini rv-s">
+                  <div>
+                    <span className="tag">{specs.riva.status}</span>
+                    <h3 className="mname">RIVA</h3>
+                    <p className="mtag">{specs.riva.tagline}</p>
+                    <p className="desc">{specs.riva.summary}</p>
+                    <div className="swatches" style={{ marginTop: 14 }}>{RIVA_COLOURS.map((item) => <i key={item.id} style={{ background: item.swatch }} />)}</div>
+                    <a href="/riva" className="explore">
+                      Explore RIVA <Arrow size={14} />
+                    </a>
+                  </div>
+                  <div className="prod has-photo prod-tall" style={{ background: rivaLook.wash }}>
+                    <img className="prod-photo" src={rivaLook.shots[0]} alt={`RIVA in ${rivaLook.name}`} />
+                    <svg viewBox="0 0 420 300" aria-hidden="true">
+                      <path className="beam" d="M318 58 L420 34 L420 86 Z" fill="#E0602A" opacity=".25" />
+                      <g className="spin"><circle cx="96" cy="236" r="44" fill="#0b0b0e" /><circle cx="96" cy="236" r="27" fill="#3a3a42" /><path d="M96 211v50M71 236h50M78 218l36 36M114 218l-36 36" stroke="#E0602A" strokeWidth="3" /></g>
+                      <g className="spin"><circle cx="318" cy="236" r="44" fill="#0b0b0e" /><circle cx="318" cy="236" r="27" fill="#3a3a42" /><path d="M318 211v50M293 236h50M300 218l36 36M336 218l-36 36" stroke="#E0602A" strokeWidth="3" /></g>
+                      <path d="M40 200 L70 140 L150 120 L214 126 C226 160 236 184 270 190 L290 198 C266 222 140 230 46 214 Z" fill="#2a2a30" />
+                      <path d="M80 176 L200 160" stroke="#E0602A" strokeWidth="3" />
+                      <path d="M140 196 L268 192 L272 206 L140 212 Z" fill="#1c1c22" />
+                      <path d="M258 198 L276 100 L296 62 L316 70 L296 130 L306 206 Z" fill="#2a2a30" />
+                      <path d="M264 214 L290 190 L350 192 L366 216 L346 216 L330 202 L290 202 L280 216 Z" fill="#2a2a30" />
+                      <path d="M90 120 L200 108 L214 118 L100 128 Z" fill="#111" />
+                      <path d="M296 64 L286 34M258 36 L320 30" stroke="#9a9aa4" strokeWidth="6" strokeLinecap="round" />
+                      <path d="M300 58 L322 52 L318 66 Z" fill="#E0602A" />
+                    </svg>
+                    <span className="ptag">{rivaLook.name}</span>
+                  </div>
+                </article>
+
                 <article className="card lift mini rv-s">
                   <div>
                     <span className="tag">Star Product</span>
@@ -143,39 +174,9 @@ export function HomePage() {
                     </a>
                   </div>
                   <a href="/mira" className="prod mira-prod" style={{ background: miraLook.wash }} aria-label="MIRA specifications">
-                    <img src="/mira/pink.png" alt="MIRA in pink" />
-                    <span className="ptag">Pink</span>
+                    <img src="/mira/pink.png" alt={`MIRA in ${miraLook.name}`} />
+                    <span className="ptag">{miraLook.name}</span>
                   </a>
-                </article>
-
-                <article className="card lift mini rv-s">
-                  <div>
-                    <span className="tag">{specs.vira.status}</span>
-                    <h3 className="mname">VIRA</h3>
-                    <p className="mtag">{specs.vira.tagline}</p>
-                    <p className="desc">{specs.vira.summary}</p>
-                    <div className="swatches" style={{ marginTop: 14 }}>{VIRA_COLOURS.map((item) => <i key={item.id} style={{ background: item.swatch }} />)}</div>
-                    <a href="/vira" className="explore">
-                      Explore VIRA <Arrow size={14} />
-                    </a>
-                  </div>
-                  <div className="prod has-photo prod-tall" style={{ background: viraLook.wash }}>
-                    <img className="prod-photo" src={viraLook.shots[0]} alt={`VIRA in ${viraLook.name}`} />
-                    <svg viewBox="0 0 420 300" aria-hidden="true">
-                      <path className="beam" d="M318 58 L420 34 L420 86 Z" fill="#E0602A" opacity=".25" />
-                      <g className="spin"><circle cx="96" cy="236" r="44" fill="#0b0b0e" /><circle cx="96" cy="236" r="27" fill="#3a3a42" /><path d="M96 211v50M71 236h50M78 218l36 36M114 218l-36 36" stroke="#E0602A" strokeWidth="3" /></g>
-                      <g className="spin"><circle cx="318" cy="236" r="44" fill="#0b0b0e" /><circle cx="318" cy="236" r="27" fill="#3a3a42" /><path d="M318 211v50M293 236h50M300 218l36 36M336 218l-36 36" stroke="#E0602A" strokeWidth="3" /></g>
-                      <path d="M40 200 L70 140 L150 120 L214 126 C226 160 236 184 270 190 L290 198 C266 222 140 230 46 214 Z" fill="#2a2a30" />
-                      <path d="M80 176 L200 160" stroke="#E0602A" strokeWidth="3" />
-                      <path d="M140 196 L268 192 L272 206 L140 212 Z" fill="#1c1c22" />
-                      <path d="M258 198 L276 100 L296 62 L316 70 L296 130 L306 206 Z" fill="#2a2a30" />
-                      <path d="M264 214 L290 190 L350 192 L366 216 L346 216 L330 202 L290 202 L280 216 Z" fill="#2a2a30" />
-                      <path d="M90 120 L200 108 L214 118 L100 128 Z" fill="#111" />
-                      <path d="M296 64 L286 34M258 36 L320 30" stroke="#9a9aa4" strokeWidth="6" strokeLinecap="round" />
-                      <path d="M300 58 L322 52 L318 66 Z" fill="#E0602A" />
-                    </svg>
-                    <span className="ptag">{viraLook.name}</span>
-                  </div>
                 </article>
               </div>
             </div>
@@ -189,7 +190,8 @@ export function HomePage() {
           <div className="wrap cta-in rv">
             <span className="eyebrow"><span className="dot" />Rohini showroom</span>
             <h2 className="up">Book a test ride.</h2>
-            <p>{content.address} Call {content.phone}.</p>
+            <p>{content.address}</p>
+            <p>Call <a href={`tel:${content.phoneHref}`}>{content.phone}</a></p>
             <div className="cta-row">
               <a href="#book" className="btn btn-p">Book a test ride</a>
               <a href="/contact" className="btn btn-o">Showroom location</a>

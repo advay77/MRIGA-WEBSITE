@@ -236,9 +236,9 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
               <h5>Company</h5>
               <ul>
                 <li><Link href="/about">About Us</Link></li>
-                <li><Link href="/mira">MIRA</Link></li>
-                <li><Link href="/riva">RIVA</Link></li>
                 <li><Link href="/vira">VIRA</Link></li>
+                <li><Link href="/riva">RIVA</Link></li>
+                <li><Link href="/mira">MIRA</Link></li>
                 <li><Link href="/contact">Contact</Link></li>
                 <li><Link href="/dealers">Become a Dealer</Link></li>
                 <li><a href="#book">Book Test Ride</a></li>
@@ -296,7 +296,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
                   <div className="fld">
                     <span className="lbl">Choose your model</span>
                     <div className="mpicks">
-                      {(["RIVA", "MIRA", "VIRA"] as Model[]).map((item) => (
+                      {(["VIRA", "RIVA", "MIRA"] as Model[]).map((item) => (
                         <button key={item} type="button" className={model === item ? "mpick on" : "mpick"} onClick={() => setModel(item)} aria-pressed={model === item}>
                           {item}
                         </button>
