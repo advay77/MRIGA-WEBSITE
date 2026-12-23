@@ -982,3 +982,16 @@ a.ulink{display:inline-flex;align-items:center;gap:6px}
 /* MIRA page: every-angle gallery reuses the moments grid */
 #views-title{scroll-margin-top:110px}
 .views-sec .moments{padding-top:24px}
+/* Scooter photos: always the whole photo (fitted, never cropped), with a soft blurred copy
+   of the same photo filling the frame around it. Works for any upload shape and screen size. */
+.fit-frame{position:relative;aspect-ratio:auto;height:clamp(320px,68vh,640px);background:var(--bg2);isolation:isolate}
+.fit-frame .fit-bg,.m-img .fit-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(28px) saturate(1.15);transform:scale(1.2);opacity:.55;z-index:-1;pointer-events:none}
+.fit-frame .fit-img{position:relative;width:100%;height:100%;object-fit:contain;object-position:center;display:block;animation:fitIn .55s cubic-bezier(.2,.8,.2,1) both}
+.m-img .fit-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center;transition:transform 1.2s cubic-bezier(.2,.9,.2,1)}
+.model:hover .m-img .fit-img{transform:scale(1.04)}
+@keyframes fitIn{from{opacity:0;transform:scale(.97)}}
+.shot-row button{width:66px;height:82px}
+@media (max-width:600px){.fit-frame{height:auto;aspect-ratio:4/5;max-height:70vh}.shot-row button{width:54px;height:68px}}
+@media (prefers-reduced-motion:reduce){.fit-frame .fit-img{animation:none}.m-img .fit-img{transition:none}}
+@media (max-width:600px){.m-img:has(.fit-img){aspect-ratio:4/5;min-height:0}}
+.m-img:has(.fit-img){isolation:isolate}

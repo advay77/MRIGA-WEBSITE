@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { CatalogueActions } from "@/components/catalogue-actions";
 import { Reveal } from "@/components/reveal";
 import { MiraViews } from "@/components/mira-moments";
+import { FitPhoto } from "@/components/fit-photo";
 import { useModels, useSiteContent } from "@/components/site-content";
 import { MIRA_COLOURS, MIRA_COLOUR_LINE } from "@/lib/mira";
 import { APP_FEATURES, WARRANTY, type ModelId } from "@/lib/specs";
@@ -70,8 +71,8 @@ export function ModelPage({ model, initialColour = "" }: { model: ModelId; initi
                   </button>
                 ))}
               </div>
-              <div className={model === "riva" ? "photo-frame riva-frame" : "photo-frame"}>
-                <img key={frame} className="model-photo" src={frame} alt={colour.id === "all" ? spec.name : `${spec.name} in ${colour.name}`} />
+              <div className="photo-frame fit-frame" key={frame}>
+                <FitPhoto src={frame} className="model-photo" alt={colour.id === "all" ? spec.name : `${spec.name} in ${colour.name}`} />
               </div>
               <div className="shot-row">
                 {colour.shots.map((src, index) => (
@@ -85,8 +86,8 @@ export function ModelPage({ model, initialColour = "" }: { model: ModelId; initi
             <div className={current ? "model-stage gallery-stage" : "model-stage model-soon"} data-reveal>
               {current ? (
                 <>
-                  <div className="photo-frame">
-                    <img key={current} className="model-photo" src={current} alt={`${spec.name} photo ${pic + 1}`} />
+                  <div className="photo-frame fit-frame" key={current}>
+                    <FitPhoto src={current} className="model-photo" alt={`${spec.name} photo ${pic + 1}`} />
                   </div>
                   {gallery.length > 1 ? (
                     <div className="shot-row">

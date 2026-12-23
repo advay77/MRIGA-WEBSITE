@@ -6,6 +6,7 @@ import { MIRA_COLOURS, MIRA_COLOUR_LINE, type MiraColourId } from "@/lib/mira";
 import { RIVA_COLOURS, type RivaColourId } from "@/lib/riva";
 import { VIRA_COLOURS, type ViraColourId } from "@/lib/vira";
 import { useModels, useSiteContent } from "@/components/site-content";
+import { FitPhoto } from "@/components/fit-photo";
 
 const TABS = [
   { key: "all", label: "All" },
@@ -58,7 +59,7 @@ export function CollectionPage() {
 <div className="m-media">
 <div className="m-top"><span className="series">VIRA</span><span className="idx">01</span></div>
 <div className="m-img has-photo" style={{ background: vira.wash }}>
-<img className="mira-shot" src={vira.shots[0]} alt={`VIRA in ${vira.name}`} />
+<FitPhoto src={vira.shots[0]} alt={`VIRA in ${vira.name}`} />
 <div className="mira-switch">
 {VIRA_COLOURS.map((item) => (
 <button key={item.id} type="button" className={item.id === vira.id ? "on" : undefined} style={{ background: item.swatch }} aria-label={item.name} onClick={() => setViraColour(item.id)} />
@@ -101,7 +102,7 @@ export function CollectionPage() {
 <div className="m-media">
 <div className="m-top"><span className="series">RIVA</span><span className="idx">02</span></div>
 <div className="m-img has-photo" style={{ background: riva.wash }}>
-<img className="mira-shot" src={riva.shots[0]} alt={`RIVA in ${riva.name}`} />
+<FitPhoto src={riva.shots[0]} alt={`RIVA in ${riva.name}`} />
 <div className="mira-switch">
 {RIVA_COLOURS.map((item) => (
 <button key={item.id} type="button" className={item.id === riva.id ? "on" : undefined} style={{ background: item.swatch }} aria-label={item.name} onClick={() => setRivaColour(item.id)} />
@@ -143,7 +144,7 @@ export function CollectionPage() {
 <div className="m-media">
 <div className="m-top"><span className="series">Star Product · MIRA</span><span className="idx">03</span></div>
 <div className="m-img" style={{background: mira.wash}}>
-<img className="mira-shot" src={mira.shots[0]} alt={`MIRA in ${mira.name}`} />
+<FitPhoto src={mira.shots[0]} alt={`MIRA in ${mira.name}`} />
 <div className="mira-switch">
 {MIRA_COLOURS.map((item) => (
 <button key={item.id} type="button" className={item.id === mira.id ? "on" : undefined} style={{background: item.swatch}} aria-label={item.name} onClick={() => setMiraColour(item.id)} />
