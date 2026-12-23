@@ -83,6 +83,10 @@ export const MEDIA_SLOTS = [
   { id: "vira-3", label: "Racing White · 1", group: "vira", fallback: "vira/white.jpg" },
   { id: "vira-4", label: "Racing White · 2", group: "vira", fallback: "vira/white-2.jpg" },
   { id: "vira-5", label: "Lunar Silver", group: "vira", fallback: "vira/grey.jpg" },
+  // Accessory photos, one per accessory row (admin: Models → Accessories). No upload = an icon.
+  ...(["mira", "riva", "vira"] as const).flatMap((model) =>
+    Array.from({ length: 8 }, (_, index) => ({ id: `acc-${model}-${index + 1}`, label: `${model.toUpperCase()} accessory ${index + 1}`, group: `acc-${model}`, fallback: "logo.png" })),
+  ),
 ] as const;
 
 // Groups shown in the admin Photos section. Model galleries (mira, riva, vira) live in Models.

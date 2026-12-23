@@ -7,6 +7,7 @@ import { RIVA_COLOUR_LINE } from "@/lib/riva";
 import { VIRA_COLOUR_LINE } from "@/lib/vira";
 import { MEDIA_SLOTS } from "@/lib/site-copy";
 import { MODEL_IDS, SPECS, type ModelId, type ModelSpec } from "@/lib/specs";
+import { DEFAULT_ACCESSORIES, accessoryListSchema, accessorySlotId, type Accessory, type AccessoryItem } from "@/lib/accessories";
 
 // What the admin can change about a model. Stored as JSON in SiteSetting under "model:<id>";
 // anything missing falls back to lib/specs.json, so a bad or partial row never breaks a page.
@@ -23,7 +24,7 @@ export type ModelOverride = z.infer<typeof modelOverrideSchema>;
 
 export const modelKey = (id: ModelId) => `model:${id}`;
 
-export type ModelsData = { specs: Record<ModelId, ModelSpec>; photos: Record<ModelId, string[]> };
+export type ModelsData = { specs: Record<ModelId, ModelSpec>; photos: Record<ModelId, string[]>; accessories: Record<ModelId, AccessoryItem[]> };
 
 // Gallery slots for a model, in display order (lib/site-copy.ts MEDIA_SLOTS, group = model id).
 export function modelSlots(id: ModelId) {
@@ -33,11 +34,23 @@ export function modelSlots(id: ModelId) {
 async function readModels(): Promise<ModelsData> {
   const specs = { ...SPECS };
   const uploaded = new Set<string>();
+  const lists = Object.fromEntries(MODEL_IDS.map((id) => [id, DEFAULT_ACCESSORIES])) as Record<ModelId, Accessory[]>;
   try {
-    const [rows, assets] = await Promise.all([
+    const [rows, assets, accessoryRows] = await Promise.all([
       prisma.siteSetting.findMany({ where: { key: { startsWith: "model:" } }, select: { key: true, value: true } }),
       prisma.mediaAsset.findMany({ select: { slot: true } }),
+      prisma.siteSetting.findMany({ where: { key: { startsWith: "accessories:" } }, select: { key: true, value: true } }),
     ]);
+    for (const row of accessoryRows) {
+      const id = row.key.slice("accessories:".length) as ModelId;
+      if (!MODEL_IDS.includes(id)) continue;
+      try {
+        const parsed = accessoryListSchema.safeParse(JSON.parse(row.value));
+        if (parsed.success) lists[id] = parsed.data;
+      } catch {
+        console.error(`accessories for ${id} are not valid JSON; using the defaults`);
+      }
+    }
     for (const row of rows) {
       const id = row.key.slice("model:".length) as ModelId;
       if (!MODEL_IDS.includes(id)) continue;
@@ -57,7 +70,10 @@ async function readModels(): Promise<ModelsData> {
   const photos = Object.fromEntries(
     MODEL_IDS.map((id) => [id, modelSlots(id).filter((slot) => id === "mira" || uploaded.has(slot.id) || slot.fallback !== "logo.png").map((slot) => slot.id)]),
   ) as Record<ModelId, string[]>;
-  return { specs, photos };
+  const accessories = Object.fromEntries(
+    MODEL_IDS.map((id) => [id, lists[id].map((item) => ({ ...item, photo: uploaded.has(accessorySlotId(id, item.n)) ? `/media/${accessorySlotId(id, item.n)}` : null }))]),
+  ) as Record<ModelId, AccessoryItem[]>;
+  return { specs, photos, accessories };
 }
 
 // Same tag as the site text: every admin save (text or photo) refreshes the public pages at once.

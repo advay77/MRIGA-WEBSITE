@@ -6,6 +6,7 @@ import { CatalogueActions } from "@/components/catalogue-actions";
 import { Reveal } from "@/components/reveal";
 import { MiraViews } from "@/components/mira-moments";
 import { FitPhoto } from "@/components/fit-photo";
+import { Accessories, SpecStory } from "@/components/spec-story";
 import { useModels, useSiteContent } from "@/components/site-content";
 import { MIRA_COLOURS, MIRA_COLOUR_LINE } from "@/lib/mira";
 import { APP_FEATURES, WARRANTY, type ModelId } from "@/lib/specs";
@@ -43,12 +44,9 @@ export function ModelPage({ model, initialColour = "" }: { model: ModelId; initi
     return () => window.clearInterval(timer);
   }, [gallery.length]);
 
-  const groups = star
-    ? [...spec.groups, { title: "Price", rows: [["LiFePO4 (lithium)", `${content.lithiumPrice} · ${content.lithiumDetail}`], ["SLA (lead-acid)", `${content.leadPrice} · ${content.leadDetail}`], ["Colours", MIRA_COLOUR_LINE[0].toUpperCase() + MIRA_COLOUR_LINE.slice(1)]] as [string, string][] }]
-    : spec.groups;
 
   return (
-    <main className="page model">
+    <main className="page model-pg">
       <Reveal />
       <section className="phead model-head">
         <div className="wrap">
@@ -134,28 +132,9 @@ export function ModelPage({ model, initialColour = "" }: { model: ModelId; initi
         </section>
       ) : null}
 
-      <section className="sec spec-sec">
-        <div className="wrap">
-          <div className="kicker">Specifications</div>
-          <h2 className="h2">{spec.name} in detail</h2>
-          <div className="spec-groups">
-            {groups.map((group, index) => (
-              <article key={group.title} className="spec-group" data-reveal style={{ ["--i" as string]: index }}>
-                <h3>{group.title}</h3>
-                <dl>
-                  {group.rows.map(([label, value]) => (
-                    <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
-                  ))}
-                </dl>
-              </article>
-            ))}
-            <article className="spec-group warranty" data-reveal style={{ ["--i" as string]: groups.length }}>
-              <h3>Warranty</h3>
-              <p>Covers the <b>{WARRANTY.toLowerCase()}</b>.</p>
-            </article>
-          </div>
-        </div>
-      </section>
+      <SpecStory model={model} />
+
+      <Accessories model={model} />
 
       {spec.app ? (
         <section className="sec app-sec">

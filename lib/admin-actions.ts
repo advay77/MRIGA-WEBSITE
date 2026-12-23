@@ -6,6 +6,7 @@ import { clearSession, getSession } from "@/lib/auth";
 import { SITE_CONTENT_TAG } from "@/lib/content";
 import { prisma } from "@/lib/db";
 import { hit, sameOrigin } from "@/lib/guards";
+import { ACCESSORY_ICON_IDS, ACCESSORY_ROWS, accessoryKey, accessoryListSchema } from "@/lib/accessories";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { CONTENT_FIELDS, CONTENT_GROUPS, mediaSlot } from "@/lib/site-copy";
 import { isStatus, NOTE_MAX, type LeadKind } from "@/lib/leads";
@@ -59,10 +60,17 @@ export async function saveSiteContent(form: FormData) {
   redirect(block ? `/admin?section=website&saved=text&block=${block}#block-${block}` : "/admin?section=website&saved=text");
 }
 
+// Where the desk returns after a photo change: the model's page for model and accessory
+// photos, the Photos section for the rest.
+function slotHome(group: string) {
+  const model = group.startsWith("acc-") ? group.slice(4) : group;
+  return isModelId(model) ? `/admin?section=models&model=${model}` : "/admin?section=photos";
+}
+
 export async function saveMedia(form: FormData) {
   if (!(await requireAdmin())) redirect("/admin/login");
   const slot = mediaSlot(String(form.get("slot") || ""));
-  const home = slot && isModelId(slot.group) ? `/admin?section=models&model=${slot.group}` : "/admin?section=photos";
+  const home = slot ? slotHome(slot.group) : "/admin?section=photos";
   const failed = slot ? `${home}&saved=photo-error&slot=${slot.id}#photo-${slot.id}` : "/admin?section=photos&saved=photo-error";
   const file = form.get("file");
   if (!slot || !(file instanceof File) || file.size < 1 || file.size > MAX_UPLOAD_BYTES) {
@@ -88,7 +96,7 @@ export async function removeMedia(form: FormData) {
   if (!slot) redirect("/admin?section=photos");
   await prisma.mediaAsset.deleteMany({ where: { slot: slot.id } });
   updateTag(SITE_CONTENT_TAG);
-  const home = isModelId(slot.group) ? `/admin?section=models&model=${slot.group}` : "/admin?section=photos";
+  const home = slotHome(slot.group);
   redirect(`${home}&saved=removed-${slot.id}&t=${Date.now()}#photo-${slot.id}`);
 }
 
@@ -232,4 +240,40 @@ export async function signOutOtherDesks() {
   if (!session) redirect("/admin/login");
   const { count } = await prisma.session.deleteMany({ where: { userId: session.user.id, id: { not: session.id } } });
   redirect(`/admin?section=settings&saved=others&n=${count}#sessions`);
+}
+
+// Saves a model's accessory list: up to 8 rows; a row without a name is left out (its photo
+// slot is kept for when the row is filled again).
+export async function saveAccessories(form: FormData) {
+  if (!(await requireAdmin())) redirect("/admin/login");
+  const raw = String(form.get("model") || "");
+  if (!isModelId(raw)) redirect("/admin?section=models");
+  const id: ModelId = raw;
+  const items = Array.from({ length: ACCESSORY_ROWS }, (_, index) => {
+    const n = index + 1;
+    const icon = String(form.get(`a${n}_icon`) || "");
+    return {
+      n,
+      name: clean(form.get(`a${n}_name`)).slice(0, 40),
+      note: clean(form.get(`a${n}_note`)).slice(0, 120),
+      price: clean(form.get(`a${n}_price`)).slice(0, 30),
+      icon: (ACCESSORY_ICON_IDS as string[]).includes(icon) ? icon : "bag",
+    };
+  }).filter((item) => item.name);
+  const parsed = accessoryListSchema.safeParse(items);
+  if (!parsed.success) redirect(`/admin?section=models&model=${id}&saved=acc-error#accessories`);
+  const value = JSON.stringify(parsed.data);
+  await prisma.siteSetting.upsert({ where: { key: accessoryKey(id) }, create: { key: accessoryKey(id), value }, update: { value } });
+  updateTag(SITE_CONTENT_TAG);
+  redirect(`/admin?section=models&model=${id}&saved=accessories#accessories`);
+}
+
+// Puts a model's accessories back to the built-in list.
+export async function resetAccessories(form: FormData) {
+  if (!(await requireAdmin())) redirect("/admin/login");
+  const raw = String(form.get("model") || "");
+  if (!isModelId(raw)) redirect("/admin?section=models");
+  await prisma.siteSetting.deleteMany({ where: { key: accessoryKey(raw) } });
+  updateTag(SITE_CONTENT_TAG);
+  redirect(`/admin?section=models&model=${raw}&saved=acc-reset#accessories`);
 }

@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { removeMedia, resetModel, saveMedia, saveModel, saveSiteContent } from "@/lib/admin-actions";
+import { removeMedia, resetAccessories, resetModel, saveAccessories, saveMedia, saveModel, saveSiteContent } from "@/lib/admin-actions";
+import { ACCESSORY_ICONS, ACCESSORY_ICON_IDS, ACCESSORY_ROWS, accessoryKey, accessorySlotId } from "@/lib/accessories";
 import { PhotoPicker, SubmitButton } from "@/components/admin-controls";
 import { getSiteContent } from "@/lib/content";
 import { prisma } from "@/lib/db";
@@ -23,12 +24,15 @@ const STATUS_PRESETS = ["Star product", "On sale now", "Coming soon", "Launching
 
 export async function ModelsPanel({ query }: { query: Query }) {
   const id: ModelId = query.model && isModelId(query.model) ? query.model : "mira";
-  const [{ specs, photos }, content, uploads, override] = await Promise.all([
+  const accSlots = Array.from({ length: ACCESSORY_ROWS }, (_, index) => accessorySlotId(id, index + 1));
+  const [{ specs, photos, accessories }, content, uploads, override, accOverride] = await Promise.all([
     getModels(),
     id === "mira" ? getSiteContent() : null,
-    prisma.mediaAsset.findMany({ where: { slot: { in: modelSlots(id).map((slot) => slot.id) } }, select: { slot: true, updatedAt: true, filename: true } }),
+    prisma.mediaAsset.findMany({ where: { slot: { in: [...modelSlots(id).map((slot) => slot.id), ...accSlots] } }, select: { slot: true, updatedAt: true, filename: true } }),
     prisma.siteSetting.findUnique({ where: { key: modelKey(id) }, select: { updatedAt: true } }),
+    prisma.siteSetting.findUnique({ where: { key: accessoryKey(id) }, select: { updatedAt: true } }),
   ]);
+  const accRows = Array.from({ length: ACCESSORY_ROWS }, (_, index) => accessories[id].find((item) => item.n === index + 1) ?? { n: index + 1, name: "", note: "", price: "", icon: "bag" as const, photo: null });
   const spec = specs[id];
   const uploaded = new Map(uploads.map((row) => [row.slot, row]));
   const live = photos[id].length;
@@ -126,6 +130,67 @@ export async function ModelsPanel({ query }: { query: Query }) {
           </form>
         </section>
       ) : null}
+
+      <section className="desk-panel" id="accessories">
+        <h2>Accessories</h2>
+        <p>Shown on the {spec.name} page under the specifications, each with a WhatsApp button that asks the showroom about it. Up to {ACCESSORY_ROWS}. Clear a name to hide that row. Leave the price empty to show &ldquo;Ask for price&rdquo;.</p>
+        {query.saved === "accessories" ? <p className="desk-note" role="status">Accessories saved. The {spec.name} page shows them now.</p> : null}
+        {query.saved === "acc-reset" ? <p className="desk-note" role="status">Back to the built-in accessory list.</p> : null}
+        {query.saved === "acc-error" ? <p className="desk-note bad" role="alert">Something in the list was not valid. Nothing was saved.</p> : null}
+        <form className="form" action={saveAccessories} key={`acc-${id}-${accOverride?.updatedAt.getTime() ?? "default"}`}>
+          <input type="hidden" name="model" value={id} />
+          <div className="acc-rows">
+            {accRows.map((item) => (
+              <fieldset key={item.n} className="acc-row">
+                <legend>Accessory {item.n}</legend>
+                <div className="fld"><label htmlFor={`a${item.n}_name`}>Name</label><input id={`a${item.n}_name`} name={`a${item.n}_name`} className="plain-in" maxLength={40} defaultValue={item.name} placeholder="e.g. Helmet" /></div>
+                <div className="fld"><label htmlFor={`a${item.n}_price`}>Price (optional)</label><input id={`a${item.n}_price`} name={`a${item.n}_price`} className="plain-in" maxLength={30} defaultValue={item.price} placeholder="e.g. ₹1,499" /></div>
+                <div className="fld wide"><label htmlFor={`a${item.n}_note`}>One line about it</label><input id={`a${item.n}_note`} name={`a${item.n}_note`} className="plain-in" maxLength={120} defaultValue={item.note} /></div>
+                <div className="fld"><label htmlFor={`a${item.n}_icon`}>Icon when there is no photo</label>
+                  <select id={`a${item.n}_icon`} name={`a${item.n}_icon`} className="plain-in" defaultValue={item.icon}>
+                    {ACCESSORY_ICON_IDS.map((icon) => <option key={icon} value={icon}>{ACCESSORY_ICONS[icon].label}</option>)}
+                  </select>
+                </div>
+              </fieldset>
+            ))}
+          </div>
+          <div className="model-links-row">
+            <SubmitButton className="btn btn-p" pending="Saving…">Save accessories</SubmitButton>
+          </div>
+        </form>
+        {accOverride ? (
+          <form action={resetAccessories} style={{ marginTop: 12 }}>
+            <input type="hidden" name="model" value={id} />
+            <SubmitButton className="btn btn-l btn-sm" pending="Resetting…">Use the built-in list</SubmitButton>
+          </form>
+        ) : null}
+        <h3 className="desk-sub">Accessory photos</h3>
+        <p>Optional. A square or 4:3 photo on a plain background looks best. Without one, the icon is shown.</p>
+        <div className="photo-grid">
+          {accRows.map((item) => {
+            const slotId = accessorySlotId(id, item.n);
+            const has = uploaded.has(slotId);
+            return (
+              <div key={slotId} id={`photo-${slotId}`} className="photo-card">
+                <b>{item.n} · {item.name || "Empty row"}{has ? <em className="slot-tag on">Uploaded</em> : <em className="slot-tag off">Icon</em>}</b>
+                <form action={saveMedia} className="photo-form">
+                  <input type="hidden" name="slot" value={slotId} />
+                  <PhotoPicker current={has ? `/media/${slotId}?v=${stamp(slotId)}` : ""} maxBytes={MAX_UPLOAD_BYTES} maxLabel={MAX_UPLOAD_LABEL} />
+                </form>
+                {has ? (
+                  <form action={removeMedia}>
+                    <input type="hidden" name="slot" value={slotId} />
+                    <SubmitButton className="btn btn-l btn-sm photo-remove" pending="Removing…">Remove photo</SubmitButton>
+                  </form>
+                ) : null}
+                {query.saved === slotId ? <p className="desk-note" role="status">Photo saved. It is live now.</p> : null}
+                {query.saved === `removed-${slotId}` ? <p className="desk-note" role="status">Removed. The icon shows instead.</p> : null}
+                {query.saved === "photo-error" && query.slot === slotId ? <p className="desk-note bad" role="alert">Use a JPG, PNG, or WEBP under {MAX_UPLOAD_LABEL}.</p> : null}
+              </div>
+            );
+          })}
+        </div>
+      </section>
 
       <section className="desk-panel" id="details">
         <h2>Text and specifications</h2>
