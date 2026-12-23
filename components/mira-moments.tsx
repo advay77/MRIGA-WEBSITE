@@ -1,15 +1,43 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { MIRA_MOMENTS } from "@/lib/mira";
+import { MIRA_MOMENTS, MIRA_VIEWS } from "@/lib/mira";
 
-// Explore: every MIRA rider photo in a masonry grid. Tapping one opens it full screen
-// (native <dialog>: Esc closes, focus stays inside), with arrows, arrow keys and swipe.
+type Photo = { readonly src: string; readonly alt: string };
+
+// Explore: every MIRA rider photo in a masonry grid.
 export function MiraMoments() {
+  return (
+    <PhotoGallery
+      photos={MIRA_MOMENTS}
+      id="moments-title"
+      kicker="MIRA moments"
+      title="MIRA, out in the world."
+      sub="Barbie Blush, Honey Peach and Caramel Mocha, ridden by real people. Tap a photo to see it full size."
+    />
+  );
+}
+
+// MIRA page: studio views and details above the specifications.
+export function MiraViews() {
+  return (
+    <PhotoGallery
+      photos={MIRA_VIEWS}
+      id="views-title"
+      kicker="Every angle"
+      title="MIRA, up close."
+      sub="Front, side and the little details: the ring-lit headlamp, the flower badges and the MRIGA × Garow decals. Tap a photo to see it full size."
+    />
+  );
+}
+
+// A masonry grid of photos. Tapping one opens it full screen
+// (native <dialog>: Esc closes, focus stays inside), with arrows, arrow keys and swipe.
+function PhotoGallery({ photos, id, kicker, title, sub }: { photos: readonly Photo[]; id: string; kicker: string; title: string; sub: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState<number | null>(null);
   const touchX = useRef<number | null>(null);
-  const count = MIRA_MOMENTS.length;
+  const count = photos.length;
 
   const show = (index: number) => {
     setOpen(index);
@@ -28,17 +56,17 @@ export function MiraMoments() {
     return () => window.removeEventListener("keydown", onKey);
   }, [open, step]);
 
-  const photo = open === null ? null : MIRA_MOMENTS[open];
+  const photo = open === null ? null : photos[open];
 
   return (
-    <section className="moments" aria-labelledby="moments-title">
+    <section className="moments" aria-labelledby={id}>
       <div className="moments-head">
-        <div className="kicker">MIRA moments</div>
-        <h2 className="h2" id="moments-title">MIRA, out in the world.</h2>
-        <p className="sub">Barbie Blush, Honey Peach and Caramel Mocha, ridden by real people. Tap a photo to see it full size.</p>
+        <div className="kicker">{kicker}</div>
+        <h2 className="h2" id={id}>{title}</h2>
+        <p className="sub">{sub}</p>
       </div>
       <div className="moments-grid">
-        {MIRA_MOMENTS.map((item, index) => (
+        {photos.map((item, index) => (
           <button key={item.src} type="button" className="moment" onClick={() => show(index)} aria-label={`Open photo ${index + 1} of ${count}: ${item.alt}`}>
             <img src={item.src} alt={item.alt} loading={index < 3 ? "eager" : "lazy"} decoding="async" />
           </button>
@@ -48,7 +76,7 @@ export function MiraMoments() {
       <dialog
         ref={dialog}
         className="lightbox"
-        aria-label="MIRA photo"
+        aria-label={`${kicker} photo`}
         onClose={() => setOpen(null)}
         onClick={(event) => { if (event.target === event.currentTarget) close(); }}
         onTouchStart={(event) => { touchX.current = event.touches[0]?.clientX ?? null; }}

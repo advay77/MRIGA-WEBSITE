@@ -979,3 +979,6 @@ a.ulink{display:inline-flex;align-items:center;gap:6px}
 .mira-glimpse .ptag{z-index:1}
 @media (max-width:860px){.moments{padding-top:72px}.moments-head{text-align:center;margin-inline:auto}.moments-head .kicker{justify-content:center}.moments-grid{columns:2 150px;column-gap:12px}.moment{margin-bottom:12px;border-radius:16px}.lightbox figure{padding:64px 12px 84px}.lightbox figure img{max-width:96vw;max-height:calc(100dvh - 190px)}.lb-prev,.lb-next{top:auto;bottom:22px;transform:none}.lb-prev{left:calc(50% - 60px)}.lb-next{right:calc(50% - 60px)}}
 @media (prefers-reduced-motion:reduce){.moment img,.mira-glimpse .glimpse{transition:none}.lightbox[open]{animation:none}}
+/* MIRA page: every-angle gallery reuses the moments grid */
+#views-title{scroll-margin-top:110px}
+.views-sec .moments{padding-top:24px}

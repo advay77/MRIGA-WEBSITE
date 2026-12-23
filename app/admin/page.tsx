@@ -31,7 +31,7 @@ const COPY: Record<Section, { kicker: string; title: string; note: string }> = {
   applications: { kicker: "Forms", title: "Dealer enquiries", note: "People who want to sell MRIGA: name, location, phone, and the model they want." },
   models: { kicker: "Content", title: "Models", note: "Photos, text, highlights and specifications for MIRA, RIVA and VIRA. Every save shows on the site and in the PDF catalogue at once." },
   website: { kicker: "Content", title: "Website text", note: "Showroom details and page introductions. Each block saves on its own. Model text and prices are in Models." },
-  photos: { kicker: "Content", title: "Photos", note: "Logo, founder portraits and MIRA moments. Model colour photos are in Models." },
+  photos: { kicker: "Content", title: "Photos", note: "Logo, founder portraits, MIRA moments and MIRA every-angle photos. Model colour photos are in Models." },
   settings: { kicker: "Desk", title: "Desk account", note: "Your desk password and where the desk is signed in." },
 };
 

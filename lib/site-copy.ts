@@ -44,6 +44,15 @@ export const MEDIA_SLOTS = [
   { id: "mira-beige", label: "Caramel Mocha · 1", group: "mira", fallback: "mira/beige.png" },
   { id: "mira-beige-2", label: "Caramel Mocha · 2", group: "mira", fallback: "mira/beige-2.png" },
   // MIRA lifestyle photos (riders with the scooter): Explore gallery and the Home MIRA card.
+  { id: "mira-view-1", label: "1 · Barbie Blush · front", group: "mira-views", fallback: "mira/views/01.webp" },
+  { id: "mira-view-2", label: "2 · Barbie Blush · side", group: "mira-views", fallback: "mira/views/02.webp" },
+  { id: "mira-view-3", label: "3 · Barbie Blush · wheel close-up", group: "mira-views", fallback: "mira/views/03.webp" },
+  { id: "mira-view-4", label: "4 · Honey Peach · front", group: "mira-views", fallback: "mira/views/04.webp" },
+  { id: "mira-view-5", label: "5 · Honey Peach · side", group: "mira-views", fallback: "mira/views/05.webp" },
+  { id: "mira-view-6", label: "6 · Decal close-up", group: "mira-views", fallback: "mira/views/06.webp" },
+  { id: "mira-view-7", label: "7 · Decal close-up (yellow)", group: "mira-views", fallback: "mira/views/07.webp" },
+  { id: "mira-view-8", label: "8 · Barbie Blush · rider", group: "mira-views", fallback: "mira/views/08.webp" },
+  { id: "mira-view-9", label: "9 · Honey Peach · rider", group: "mira-views", fallback: "mira/views/09.webp" },
   { id: "mira-life-1", label: "1 · Lineup at the door", group: "mira-life", fallback: "mira/life/01.webp" },
   { id: "mira-life-2", label: "2 · Available in 3 colours", group: "mira-life", fallback: "mira/life/02.webp" },
   { id: "mira-life-3", label: "3 · Barbie Blush · Mira moment", group: "mira-life", fallback: "mira/life/03.webp" },
@@ -80,6 +89,7 @@ export const MEDIA_SLOTS = [
 export const PHOTO_GROUPS = [
   { id: "brand", title: "Brand", note: "The mark in the navigation and footer." },
   { id: "founders", title: "Founders", note: "Passport-style portraits on the About page. Upload a tall photo (about 2:3) to replace one." },
+  { id: "mira-views", title: "MIRA every angle", note: "Scooter views on the MIRA page, between the photos and the specifications, in this order. Upload a tall photo (about 4:5)." },
   { id: "mira-life", title: "MIRA moments", note: "Rider photos in the MIRA gallery on Explore, in this order. The first four also rotate on the Home MIRA card. Upload a tall photo (about 3:4)." },
 ] as const;
 

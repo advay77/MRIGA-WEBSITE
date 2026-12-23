@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CatalogueActions } from "@/components/catalogue-actions";
 import { Reveal } from "@/components/reveal";
+import { MiraViews } from "@/components/mira-moments";
 import { useModels, useSiteContent } from "@/components/site-content";
 import { MIRA_COLOURS, MIRA_COLOUR_LINE } from "@/lib/mira";
 import { APP_FEATURES, WARRANTY, type ModelId } from "@/lib/specs";
@@ -125,6 +126,12 @@ export function ModelPage({ model, initialColour = "" }: { model: ModelId; initi
           </div>
         </div>
       </section>
+
+      {star ? (
+        <section className="sec views-sec" style={{ paddingTop: 0 }}>
+          <div className="wrap"><MiraViews /></div>
+        </section>
+      ) : null}
 
       <section className="sec spec-sec">
         <div className="wrap">
