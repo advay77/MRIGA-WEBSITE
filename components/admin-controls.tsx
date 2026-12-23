@@ -72,3 +72,20 @@ export function PhotoPicker({ current, maxBytes, maxLabel }: { current: string; 
     </>
   );
 }
+
+// A submit button that asks first, for actions that cannot be undone (deleting a lead).
+export function ConfirmSubmit({ children, pending, className, message, formAction }: { children: React.ReactNode; pending: string; className?: string; message: string; formAction?: (form: FormData) => void | Promise<void> }) {
+  const status = useFormStatus();
+  return (
+    <button
+      type="submit"
+      className={className}
+      formAction={formAction}
+      disabled={status.pending}
+      aria-busy={status.pending}
+      onClick={(event) => { if (!window.confirm(message)) event.preventDefault(); }}
+    >
+      {status.pending ? pending : children}
+    </button>
+  );
+}

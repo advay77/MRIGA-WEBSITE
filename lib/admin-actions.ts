@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { clearSession, getSession } from "@/lib/auth";
 import { SITE_CONTENT_TAG } from "@/lib/content";
 import { prisma } from "@/lib/db";
-import { sameOrigin } from "@/lib/guards";
+import { hit, sameOrigin } from "@/lib/guards";
+import { hashPassword, verifyPassword } from "@/lib/password";
 import { CONTENT_FIELDS, CONTENT_GROUPS, mediaSlot } from "@/lib/site-copy";
 import { isStatus, NOTE_MAX, type LeadKind } from "@/lib/leads";
 import { MAX_UPLOAD_BYTES, readUpload, safeFileName } from "@/lib/uploads";
@@ -18,6 +19,12 @@ async function requireAdmin() {
   if (!(await sameOrigin())) return false;
   const session = await getSession();
   return session?.user.role === "ADMIN";
+}
+
+async function adminSession() {
+  if (!(await sameOrigin())) return null;
+  const session = await getSession();
+  return session?.user.role === "ADMIN" ? session : null;
 }
 
 export async function saveSiteContent(form: FormData) {
@@ -177,4 +184,52 @@ export async function signOutAdmin() {
   if (!(await sameOrigin())) redirect("/admin/login");
   await clearSession();
   redirect("/admin/login");
+}
+
+// Deletes a spam or test lead for good. The desk confirms in the browser first.
+export async function deleteLead(form: FormData) {
+  if (!(await requireAdmin())) redirect("/admin/login");
+  const kind: LeadKind = form.get("kind") === "dealer" ? "dealer" : "ride";
+  const id = String(form.get("id") || "").slice(0, 40);
+  const back = safeNext(String(form.get("back") || ""));
+  const returnTo = back.startsWith("/admin?") ? back : `/admin?section=${kind === "ride" ? "rides" : "applications"}`;
+  if (id) {
+    if (kind === "ride") await prisma.testRide.deleteMany({ where: { id } });
+    else await prisma.dealerApplication.deleteMany({ where: { id } });
+  }
+  const url = new URL(returnTo, "http://desk.local");
+  url.searchParams.delete("updated");
+  url.searchParams.set("deleted", "1");
+  redirect(`${url.pathname}${url.search}`);
+}
+
+// The desk changes its own password: needs the current one, then signs out every other
+// desk session so an old or leaked password stops working everywhere.
+export async function changeAdminPassword(form: FormData) {
+  const session = await adminSession();
+  if (!session) redirect("/admin/login");
+  const fail: (code: string) => never = (code) => redirect(`/admin?section=settings&saved=pw-${code}#password`);
+  if (!(await hit(`desk-pw:${session.user.id}`, 5, 60 * 60 * 1000))) fail("limit");
+  const current = String(form.get("current") || "");
+  const next = String(form.get("next") || "");
+  const confirm = String(form.get("confirm") || "");
+  const user = await prisma.user.findUnique({ where: { id: session.user.id }, select: { passwordHash: true } });
+  if (!user?.passwordHash || !(await verifyPassword(current, user.passwordHash))) fail("current");
+  if (next.length < 12 || next.length > 128 || !/[A-Za-z]/.test(next) || !/\d/.test(next)) fail("weak");
+  if (next !== confirm) fail("match");
+  if (next === current) fail("same");
+  const passwordHash = await hashPassword(next);
+  const [, others] = await prisma.$transaction([
+    prisma.user.update({ where: { id: session.user.id }, data: { passwordHash } }),
+    prisma.session.deleteMany({ where: { userId: session.user.id, id: { not: session.id } } }),
+  ]);
+  redirect(`/admin?section=settings&saved=pw-ok&n=${others.count}#password`);
+}
+
+// Signs the desk out on every other browser, keeping this one.
+export async function signOutOtherDesks() {
+  const session = await adminSession();
+  if (!session) redirect("/admin/login");
+  const { count } = await prisma.session.deleteMany({ where: { userId: session.user.id, id: { not: session.id } } });
+  redirect(`/admin?section=settings&saved=others&n=${count}#sessions`);
 }

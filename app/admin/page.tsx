@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { saveMedia, saveSiteContent, signOutAdmin, updateLead } from "@/lib/admin-actions";
+import { changeAdminPassword, deleteLead, removeMedia, saveMedia, saveSiteContent, signOutAdmin, signOutOtherDesks, updateLead } from "@/lib/admin-actions";
+import { applicationSearch, queryOf, rideSearch, telHref, userSearch } from "@/lib/admin-queries";
 import { deviceLabel } from "@/lib/audit";
-import { ensureAdmin, getSession } from "@/lib/auth";
+import { ensureAdmin, requireSessionLookup } from "@/lib/auth";
 import { getSiteContent } from "@/lib/content";
 import { isStatus, NOTE_MAX, statusesFor, statusInfo, type LeadKind } from "@/lib/leads";
 import { prisma } from "@/lib/db";
@@ -12,13 +13,13 @@ import { CONTENT_FIELDS, CONTENT_GROUPS, MEDIA_SLOTS, PHOTO_GROUPS, type Content
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/uploads";
 import { whatsappLink } from "@/lib/whatsapp";
 import "./admin.css";
-import { PhotoPicker, SubmitButton } from "@/components/admin-controls";
+import { ConfirmSubmit, PhotoPicker, SubmitButton } from "@/components/admin-controls";
 import { ModelsPanel } from "./models-panel";
 
 export const metadata: Metadata = { title: "MRIGA — Admin", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-const SECTIONS = ["overview", "logins", "customers", "retailers", "rides", "applications", "models", "website", "photos"] as const;
+const SECTIONS = ["overview", "logins", "customers", "retailers", "rides", "applications", "models", "website", "photos", "settings"] as const;
 type Section = (typeof SECTIONS)[number];
 
 const COPY: Record<Section, { kicker: string; title: string; note: string }> = {
@@ -30,7 +31,8 @@ const COPY: Record<Section, { kicker: string; title: string; note: string }> = {
   applications: { kicker: "Forms", title: "Dealer enquiries", note: "People who want to sell MRIGA: name, location, phone, and the model they want." },
   models: { kicker: "Content", title: "Models", note: "Photos, text, highlights and specifications for MIRA, RIVA and VIRA. Every save shows on the site and in the PDF catalogue at once." },
   website: { kicker: "Content", title: "Website text", note: "Showroom details and page introductions. Each block saves on its own. Model text and prices are in Models." },
-  photos: { kicker: "Content", title: "Photos", note: "Logo and founder portraits. Model photos are in Models." },
+  photos: { kicker: "Content", title: "Photos", note: "Logo, founder portraits and MIRA moments. Model colour photos are in Models." },
+  settings: { kicker: "Desk", title: "Desk account", note: "Your desk password and where the desk is signed in." },
 };
 
 const PATH_LABELS: Record<string, string> = {
@@ -122,15 +124,11 @@ async function loadActivity(section: Section, monthAgo: Date): Promise<ActivityR
 const PAGE_SIZE = 50;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-type Params = { section?: string; saved?: string; page?: string; q?: string; who?: string; status?: string; sort?: string; block?: string; slot?: string; t?: string; lead?: string; updated?: string; model?: string; field?: string };
+type Params = { section?: string; saved?: string; page?: string; q?: string; who?: string; status?: string; sort?: string; block?: string; slot?: string; t?: string; lead?: string; updated?: string; deleted?: string; model?: string; field?: string; n?: string };
 
 function pageOf(value: string | undefined) {
   const page = Number(value);
   return Number.isInteger(page) && page > 0 && page < 100000 ? page : 1;
-}
-
-function queryOf(value: string | undefined) {
-  return typeof value === "string" ? value.trim().slice(0, 80) : "";
 }
 
 function since(days: number) {
@@ -167,43 +165,6 @@ function Empty({ children }: { children: React.ReactNode }) {
       <p>{children}</p>
     </div>
   );
-}
-
-// Search filters. Emails are stored lower-case and phones as digits, so normalise the query to match.
-function userSearch(role: "MEMBER" | "RETAILER", q: string): Prisma.UserWhereInput {
-  if (!q) return { role };
-  const digits = q.replace(/\D/g, "");
-  return {
-    role,
-    OR: [
-      { name: { contains: q, mode: "insensitive" } },
-      { email: { contains: q.toLowerCase() } },
-      ...(digits.length >= 3 ? [{ phone: { contains: digits } }] : []),
-    ],
-  };
-}
-
-function rideSearch(q: string, lead: string | null): Prisma.TestRideWhereInput {
-  const status = lead ? { status: lead } : {};
-  if (!q) return status;
-  const digits = q.replace(/\D/g, "");
-  return { ...status, OR: [{ name: { contains: q, mode: "insensitive" } }, { city: { contains: q, mode: "insensitive" } }, ...(digits.length >= 3 ? [{ phone: { contains: digits } }] : [])] };
-}
-
-function applicationSearch(q: string, lead: string | null): Prisma.DealerApplicationWhereInput {
-  const status = lead ? { status: lead } : {};
-  if (!q) return status;
-  const digits = q.replace(/\D/g, "");
-  return {
-    ...status,
-    OR: [
-      { reference: { contains: q.toUpperCase() } },
-      { name: { contains: q, mode: "insensitive" } },
-      { location: { contains: q, mode: "insensitive" } },
-      { model: { contains: q.toUpperCase() } },
-      ...(digits.length >= 3 ? [{ phone: { contains: digits } }] : []),
-    ],
-  };
 }
 
 const LOGIN_ROLES = ["all", "MEMBER", "RETAILER", "ADMIN"] as const;
@@ -252,7 +213,7 @@ const loginSelect = { id: true, createdAt: true, role: true, method: true, succe
 
 export default async function Page({ searchParams }: { searchParams: Promise<Params> }) {
   await ensureAdmin();
-  const session = await getSession();
+  const session = await requireSessionLookup();
   if (!session || session.user.role !== "ADMIN") redirect("/admin/login");
   const params = await searchParams;
   const section = sectionOf(params.section);
@@ -273,16 +234,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
   const accountSort: AccountSort = ACCOUNT_SORTS.some((option) => option.id === params.sort) ? (params.sort as AccountSort) : "new";
   const sortFilter: Record<string, string> = accountSort !== "new" ? { sort: accountSort } : {};
 
-  const [customers, retailers, newCustomers, newRetailers, rideGroups, applicationGroups, overview, logins, accounts, rides, applications, content, activity] = await Promise.all([
-    prisma.user.count({ where: { role: "MEMBER" } }),
-    prisma.user.count({ where: { role: "RETAILER" } }),
-    prisma.user.count({ where: { role: "MEMBER", createdAt: { gte: dayAgo } } }),
-    prisma.user.count({ where: { role: "RETAILER", createdAt: { gte: dayAgo } } }),
+  const photoSlots = MEDIA_SLOTS.filter((slot) => PHOTO_GROUPS.some((group) => group.id === slot.group)).map((slot) => slot.id);
+  const now = new Date();
+  const [userGroups, freshUserGroups, rideGroups, applicationGroups, overview, logins, accounts, rides, applications, content, activity, photoAssets, desk] = await Promise.all([
+    prisma.user.groupBy({ by: ["role"], _count: { _all: true } }),
+    prisma.user.groupBy({ by: ["role"], where: { createdAt: { gte: dayAgo } }, _count: { _all: true } }),
     prisma.testRide.groupBy({ by: ["status"], _count: { _all: true } }),
     prisma.dealerApplication.groupBy({ by: ["status"], _count: { _all: true } }),
     section === "overview"
       ? Promise.all([
-          prisma.user.count({ where: { role: { not: "ADMIN" }, sessions: { some: {} } } }),
+          prisma.user.count({ where: { role: { not: "ADMIN" }, sessions: { some: { expiresAt: { gt: now } } } } }),
           prisma.loginEvent.count({ where: { success: true, createdAt: { gte: dayAgo }, role: { not: "ADMIN" } } }),
           prisma.loginEvent.count({ where: { success: true, createdAt: { gte: weekAgo }, role: { not: "ADMIN" } } }),
           prisma.loginEvent.count({ where: { success: false, createdAt: { gte: dayAgo } } }),
@@ -294,7 +255,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
             take: 20,
           }),
           prisma.loginEvent.findMany({ orderBy: { createdAt: "desc" }, take: 12, select: loginSelect }),
-        ]).then(([signedIn, loginsToday, loginsWeek, failedToday, visits, recent]) => ({ signedIn, loginsToday, loginsWeek, failedToday, visits, recent }))
+          prisma.testRide.count({ where: { createdAt: { gte: dayAgo } } }),
+          prisma.dealerApplication.count({ where: { createdAt: { gte: dayAgo } } }),
+        ]).then(([signedIn, loginsToday, loginsWeek, failedToday, visits, recent, ridesToday, dealersToday]) => ({ signedIn, loginsToday, loginsWeek, failedToday, visits, recent, ridesToday, dealersToday }))
       : null,
     section === "logins"
       ? prisma.$transaction([
@@ -334,7 +297,20 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
       : null,
     section === "website" ? getSiteContent() : null,
     loadActivity(section, monthAgo),
+    section === "photos" ? prisma.mediaAsset.findMany({ where: { slot: { in: photoSlots } }, select: { slot: true, updatedAt: true } }) : null,
+    section === "settings"
+      ? Promise.all([
+          prisma.session.findMany({ where: { userId: session.user.id, expiresAt: { gt: now } }, orderBy: { createdAt: "desc" }, select: { id: true, createdAt: true, expiresAt: true } }),
+          prisma.loginEvent.findMany({ where: { role: "ADMIN" }, orderBy: { createdAt: "desc" }, take: 10, select: loginSelect }),
+        ])
+      : null,
   ]);
+  const byRole = (groups: { role: string; _count: { _all: number } }[], role: string) => groups.find((group) => group.role === role)?._count._all ?? 0;
+  const customers = byRole(userGroups, "MEMBER");
+  const retailers = byRole(userGroups, "RETAILER");
+  const newCustomers = byRole(freshUserGroups, "MEMBER");
+  const newRetailers = byRole(freshUserGroups, "RETAILER");
+  const uploadedPhotos = new Map((photoAssets ?? []).map((row) => [row.slot, row.updatedAt]));
   const rideByStatus = countByStatus(rideGroups);
   const applicationByStatus = countByStatus(applicationGroups);
   const rideCount = rideByStatus.all;
@@ -346,7 +322,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
     { label: "Desk", items: [{ id: "overview" as const, label: "Overview", count: undefined }] },
     { label: "People", items: [{ id: "logins" as const, label: "Login history", count: undefined }, { id: "customers" as const, label: "Customers", count: customers, fresh: newCustomers, freshLabel: "joined in the last 24 hours" }, { id: "retailers" as const, label: "Retailers", count: retailers, fresh: newRetailers, freshLabel: "joined in the last 24 hours" }] },
     { label: "Forms", items: [{ id: "rides" as const, label: "Test rides", count: rideCount, fresh: rideByStatus.NEW ?? 0, freshLabel: "new, not contacted yet" }, { id: "applications" as const, label: "Dealer enquiries", count: applicationCount, fresh: applicationByStatus.NEW ?? 0, freshLabel: "new, not contacted yet" }] },
-    { label: "Content", items: [{ id: "models" as const, label: "Models", count: 3 }, { id: "website" as const, label: "Website text", count: undefined }, { id: "photos" as const, label: "Photos", count: MEDIA_SLOTS.filter((slot) => PHOTO_GROUPS.some((group) => group.id === slot.group)).length }] },
+    { label: "Content", items: [{ id: "models" as const, label: "Models", count: 3 }, { id: "website" as const, label: "Website text", count: undefined }, { id: "photos" as const, label: "Photos", count: photoSlots.length }] },
+    { label: "Account", items: [{ id: "settings" as const, label: "Desk account", count: undefined }] },
   ];
   const matching = q ? ` matching "${q}"` : "";
   const loginFilters = { ...(loginRole !== "all" ? { who: loginRole } : {}), ...(failedOnly ? { status: "failed" } : {}) };
@@ -398,13 +375,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
         </header>
         {overview ? (
           <div className="desk-stack">
-            <div className="stat-grid six">
+            <div className="stat-grid eight">
               <article className="stat-card"><b>{customers}</b><span>Customers</span></article>
               <article className="stat-card"><b>{retailers}</b><span>Retailers</span></article>
               <article className="stat-card"><b>{overview.loginsToday}</b><span>Customer and retailer logins, last 24 hours · {overview.loginsWeek} this week</span></article>
               <article className="stat-card"><b>{overview.signedIn}</b><span>Customers and retailers signed in now</span></article>
               <article className="stat-card"><b>{overview.failedToday}</b><span>Failed login attempts, last 24 hours</span></article>
-              <article className={newLeads > 0 ? "stat-card hot" : "stat-card"}><b>{newLeads}</b><span>New leads waiting for a call · {rideCount} rides, {applicationCount} dealer in total</span></article>
+              <article className={newLeads > 0 ? "stat-card hot" : "stat-card"}><Link href={(rideByStatus.NEW ?? 0) > 0 ? "/admin?section=rides&lead=NEW" : "/admin?section=applications&lead=NEW"}><b>{newLeads}</b><span>New leads waiting for a call · {rideCount} rides, {applicationCount} dealer in total</span></Link></article>
+              <article className="stat-card"><b>{overview.ridesToday}</b><span>Test rides booked, last 24 hours</span></article>
+              <article className="stat-card"><b>{overview.dealersToday}</b><span>Dealer enquiries, last 24 hours</span></article>
             </div>
             <section className="desk-panel">
               <h2>Latest logins</h2>
@@ -467,6 +446,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
               ))}
             </div>
             <SearchBar section={section} q={q} placeholder="Name, email, or phone" extra={sortFilter} />
+            <ExportLink kind={section === "customers" ? "customers" : "retailers"} q={q} total={accounts[0]} />
             <AccountTable freshSince={dayAgo} rows={accounts[1]} empty={q ? "No accounts match that search." : people === "MEMBER" ? "No customer accounts yet." : "No retailer accounts yet. They sign up on the login page."} />
             <Pager section={section} q={q} page={page} total={accounts[0]} extra={sortFilter} />
             <h3 className="desk-sub">Time and clicks · last 30 days</h3>
@@ -479,6 +459,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
             <h2>{rides[0]} test {rides[0] === 1 ? "ride" : "rides"}{matching}</h2>
             <StatusChips kind="ride" section={section} q={q} active={lead} counts={rideByStatus} />
             <SearchBar section={section} q={q} placeholder="Name, phone, or city" extra={lead ? { lead } : {}} />
+            {params.deleted ? <p className="desk-note" role="status">Deleted.</p> : null}
+            <ExportLink kind="rides" q={q} lead={lead} total={rides[0]} />
             {rides[1].length === 0 ? <Empty>{q ? "No reservations match that search." : "No reservations yet. They appear here as soon as someone books from the site."}</Empty> : (
               <div className="desk-table">
                 <table className="admin-table cards">
@@ -509,6 +491,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
             <h2>{applications[0]} dealer {applications[0] === 1 ? "enquiry" : "enquiries"}{matching}</h2>
             <StatusChips kind="dealer" section={section} q={q} active={lead} counts={applicationByStatus} />
             <SearchBar section={section} q={q} placeholder="Reference, name, location, phone, or model" extra={lead ? { lead } : {}} />
+            {params.deleted ? <p className="desk-note" role="status">Deleted.</p> : null}
+            <ExportLink kind="applications" q={q} lead={lead} total={applications[0]} />
             {applications[1].length === 0 ? <Empty>{q ? "No enquiries match that search." : "No dealer enquiries yet. They appear here when someone sends the form on the Dealers page."}</Empty> : (
               <div className="desk-table">
                 <table className="admin-table cards">
@@ -570,6 +554,42 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
 
         {section === "models" ? <ModelsPanel query={params} /> : null}
 
+        {desk ? (
+          <div className="desk-stack">
+            <section className="desk-panel" id="password">
+              <h2>Change desk password</h2>
+              <p>At least 12 characters with a letter and a number. Saving signs the desk out on every other browser.</p>
+              {params.saved?.startsWith("pw-") ? (
+                <p className={params.saved === "pw-ok" ? "desk-note" : "desk-note bad"} role={params.saved === "pw-ok" ? "status" : "alert"}>{PASSWORD_NOTES[params.saved] ?? PASSWORD_NOTES["pw-weak"]}{params.saved === "pw-ok" && Number(params.n) > 0 ? ` Signed out ${params.n} other ${params.n === "1" ? "browser" : "browsers"}.` : ""}</p>
+              ) : null}
+              <form className="form desk-pw" action={changeAdminPassword}>
+                <input type="text" name="username" autoComplete="username" defaultValue={session.user.email ?? ""} hidden readOnly />
+                <div className="field-grid">
+                  <div className="fld wide"><label htmlFor="pw-current">Current password</label><input id="pw-current" name="current" type="password" className="plain-in" autoComplete="current-password" required maxLength={128} /></div>
+                  <div className="fld"><label htmlFor="pw-next">New password</label><input id="pw-next" name="next" type="password" className="plain-in" autoComplete="new-password" required minLength={12} maxLength={128} /></div>
+                  <div className="fld"><label htmlFor="pw-confirm">New password again</label><input id="pw-confirm" name="confirm" type="password" className="plain-in" autoComplete="new-password" required minLength={12} maxLength={128} /></div>
+                </div>
+                <SubmitButton className="btn btn-p" pending="Saving…">Change password</SubmitButton>
+              </form>
+            </section>
+            <section className="desk-panel" id="sessions">
+              <h2>Where the desk is signed in</h2>
+              <p>{desk[0].length} active desk {desk[0].length === 1 ? "session" : "sessions"}. Each lasts 12 hours.</p>
+              {params.saved === "others" ? <p className="desk-note" role="status">Signed out {params.n ?? "0"} other {params.n === "1" ? "browser" : "browsers"}.</p> : null}
+              <ul className="desk-sessions">
+                {desk[0].map((row) => (
+                  <li key={row.id}><b>{row.id === session.id ? "This browser" : "Another browser"}</b><span>Signed in <Ago date={row.createdAt} /> · ends <Ago date={row.expiresAt} /></span></li>
+                ))}
+              </ul>
+              {desk[0].length > 1 ? (
+                <form action={signOutOtherDesks}><SubmitButton className="btn btn-g btn-sm" pending="Signing out…">Sign out everywhere else</SubmitButton></form>
+              ) : null}
+              <h3 className="desk-sub">Recent desk sign-ins</h3>
+              <LoginTable rows={desk[1]} empty="No desk sign-ins recorded yet." />
+            </section>
+          </div>
+        ) : null}
+
         {section === "photos" ? (
           <div className="desk-stack">
             {PHOTO_GROUPS.map((group) => (
@@ -577,19 +597,29 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
                 <h2>{group.title}</h2>
                 <p>{group.note}</p>
                 <div className="photo-grid">
-                  {MEDIA_SLOTS.filter((slot) => slot.group === group.id).map((slot) => (
-                    <form key={slot.id} id={`photo-${slot.id}`} className="photo-card" action={saveMedia}>
-                      <b>{slot.label}</b>
-                      <input type="hidden" name="slot" value={slot.id} />
-                      <PhotoPicker
-                        current={`/media/${slot.id}?v=${params.saved === slot.id && params.t ? params.t : "1"}`}
-                        maxBytes={MAX_UPLOAD_BYTES}
-                        maxLabel={MAX_UPLOAD_LABEL}
-                      />
-                      {params.saved === slot.id ? <p className="desk-note" role="status">Photo replaced.</p> : null}
-                      {params.saved === "photo-error" && params.slot === slot.id ? <p className="desk-note bad" role="alert">Use a JPG, PNG, or WEBP under {MAX_UPLOAD_LABEL}.</p> : null}
-                    </form>
-                  ))}
+                  {MEDIA_SLOTS.filter((slot) => slot.group === group.id).map((slot) => {
+                    const uploadedAt = uploadedPhotos.get(slot.id);
+                    // Changes whenever the photo does, so the browser never shows a stale copy.
+                    const version = (params.saved === slot.id || params.saved === `removed-${slot.id}`) && params.t ? params.t : uploadedAt?.getTime() ?? "built-in";
+                    return (
+                      <div key={slot.id} id={`photo-${slot.id}`} className="photo-card">
+                        <b>{slot.label}{uploadedAt ? <em className="slot-tag on">Uploaded</em> : <em className="slot-tag">Built-in</em>}</b>
+                        <form action={saveMedia} className="photo-form">
+                          <input type="hidden" name="slot" value={slot.id} />
+                          <PhotoPicker current={`/media/${slot.id}?v=${version}`} maxBytes={MAX_UPLOAD_BYTES} maxLabel={MAX_UPLOAD_LABEL} />
+                        </form>
+                        {uploadedAt ? (
+                          <form action={removeMedia}>
+                            <input type="hidden" name="slot" value={slot.id} />
+                            <SubmitButton className="btn btn-l btn-sm photo-remove" pending="Removing…">Use built-in photo</SubmitButton>
+                          </form>
+                        ) : null}
+                        {params.saved === slot.id ? <p className="desk-note" role="status">Photo saved. It is live now.</p> : null}
+                        {params.saved === `removed-${slot.id}` ? <p className="desk-note" role="status">Back to the built-in photo.</p> : null}
+                        {params.saved === "photo-error" && params.slot === slot.id ? <p className="desk-note bad" role="alert">Use a JPG, PNG, or WEBP under {MAX_UPLOAD_LABEL}.</p> : null}
+                      </div>
+                    );
+                  })}
                 </div>
               </section>
             ))}
@@ -818,6 +848,7 @@ function LeadForm({ kind, id, status, note, statusAt, back, saved }: { kind: Lea
       <div className="lead-form-foot">
         <SubmitButton className="btn btn-g btn-sm" pending="Saving…">Save</SubmitButton>
         {saved ? <span className="lead-saved" role="status">Saved</span> : statusAt ? <small>Updated <Ago date={statusAt} /></small> : null}
+        <ConfirmSubmit className="lead-delete" formAction={deleteLead} pending="Deleting…" message="Delete this lead for good? Use this only for spam or test entries. It cannot be undone.">Delete</ConfirmSubmit>
       </div>
     </form>
   );
@@ -828,8 +859,31 @@ function PhoneLinks({ phone, message }: { phone: string; message: string }) {
   const chat = whatsappLink(phone, message);
   return (
     <span className="phone-links">
-      <a href={`tel:${phone}`}>{phone}</a>
+      <a href={`tel:${telHref(phone)}`}>{phone}</a>
       {chat ? <a className="wa-link" href={chat} target="_blank" rel="noopener">WhatsApp</a> : null}
     </span>
+  );
+}
+
+const PASSWORD_NOTES: Record<string, string> = {
+  "pw-ok": "Password changed.",
+  "pw-current": "The current password is not correct. Nothing was changed.",
+  "pw-weak": "Use at least 12 characters with a letter and a number.",
+  "pw-match": "The two new passwords do not match.",
+  "pw-same": "The new password must be different from the current one.",
+  "pw-limit": "Too many attempts. Try again in an hour.",
+};
+
+// Downloads the rows the list shows (same search and filter) as a CSV for Excel or Google Sheets.
+function ExportLink({ kind, q, lead, total }: { kind: "rides" | "applications" | "customers" | "retailers"; q: string; lead?: string | null; total: number }) {
+  if (total === 0) return null;
+  const query = new URLSearchParams({ ...(q ? { q } : {}), ...(lead ? { lead } : {}) }).toString();
+  return (
+    <div className="desk-export">
+      <a className="btn btn-g btn-sm" href={`/admin/export/${kind}${query ? `?${query}` : ""}`} download>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>
+        Download {total.toLocaleString("en-IN")} as CSV
+      </a>
+    </div>
   );
 }
