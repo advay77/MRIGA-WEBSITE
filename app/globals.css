@@ -1075,3 +1075,10 @@ a.ulink{display:inline-flex;align-items:center;gap:6px}
   .ss-pic{height:min(40vh,340px)}
   .ss-caption{top:10px;bottom:auto;left:10px;right:auto;max-width:calc(100% - 20px);padding:8px 12px;font-size:13px;border-radius:12px}
 }
+/* Spots sit on the photo itself: the stage takes the photo's own shape, fitted in the frame. */
+.ss-pic{container-type:size}
+.ss-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(28px) saturate(1.15);transform:scale(1.2);opacity:.55;z-index:-1;pointer-events:none}
+.ss-stage{position:absolute;left:50%;top:50%;width:min(100cqw,calc(100cqh * var(--ar)));height:min(100cqh,calc(100cqw / var(--ar)));transform:translate(-50%,-50%);animation:ssStage .7s cubic-bezier(.2,.8,.2,1) both}
+.ss-stage>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+@keyframes ssStage{from{opacity:0;transform:translate(-50%,-50%) scale(1.04)}}
+@media (prefers-reduced-motion:reduce){.ss-stage{animation:none}}

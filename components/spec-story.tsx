@@ -1,25 +1,28 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { FitPhoto } from "@/components/fit-photo";
 import { useModels, useSiteContent } from "@/components/site-content";
 import { ACCESSORY_ICONS } from "@/lib/accessories";
-import { MIRA_SPOTS, STORY_STEPS, STORY_VIEWS } from "@/lib/spec-story";
+import { STORY_PARTS, STORY_VIEWS } from "@/lib/spec-story";
 import { WARRANTY, type ModelId } from "@/lib/specs";
 import { whatsappLink } from "@/lib/whatsapp";
 
 // Model page, "Specifications": the photo stays in view while the groups scroll past.
-// The group in the middle of the screen is the active one: its spot lights up on the scooter
-// (MIRA) or its photo comes in (RIVA, VIRA). Tapping or hovering a group does the same.
+// The group in the middle of the screen is the active one, and its numbered spot lights up on
+// the scooter. Tapping or hovering a group, or tapping a spot, does the same. When the photo
+// on show has no spot for the active group (a front view and the rear motor, say), the view
+// that does have one comes in.
 export function SpecStory({ model }: { model: ModelId }) {
-  const { specs, photos } = useModels();
+  const { specs } = useModels();
   const content = useSiteContent();
   const spec = specs[model];
   const star = model === "mira";
   const groups = spec.groups;
-  const views = STORY_VIEWS[model] ?? null;
+  const views = STORY_VIEWS[model];
+  const parts = STORY_PARTS[model];
   const [active, setActive] = useState(0);
-  const [view, setView] = useState(0);
+  // The photo the visitor picked, and the group that was active then.
+  const [pick, setPick] = useState({ index: 0, title: "" });
   const cards = useRef<(HTMLElement | null)[]>([]);
 
   useEffect(() => {
@@ -38,11 +41,13 @@ export function SpecStory({ model }: { model: ModelId }) {
     return () => observer.disconnect();
   }, [groups.length]);
 
-  const steps = STORY_STEPS[model];
-  const fallbackSrc = `/media/${photos[model][0] ?? model}`;
   const current = groups[active] ?? groups[0];
-  const step = current ? steps[current.title] : undefined;
-  const picture = views ? views[view] : { src: step?.src ?? fallbackSrc, alt: `${spec.name}${step ? `, ${step.part}` : ""}` };
+  const title = current?.title ?? "";
+  const holder = views.findIndex((item) => item.spots[title]);
+  const chosen = Math.min(pick.index, views.length - 1);
+  const view = pick.title === title || views[chosen].spots[title] || holder < 0 ? chosen : holder;
+  const picture = views[view];
+  const part = parts[title];
 
   return (
     <section className="sec ss-sec" aria-labelledby="ss-title">
@@ -50,44 +55,45 @@ export function SpecStory({ model }: { model: ModelId }) {
         <div className="ss-head" data-reveal>
           <div className="kicker">Specifications</div>
           <h2 className="h2" id="ss-title">Take a closer look at {spec.name}.</h2>
-          <p className="sub">{views ? "Scroll, or tap a group: the dot on the scooter shows where it lives." : "Scroll, or tap a group: the photo shows the part it talks about."}</p>
+          <p className="sub">Scroll, or tap a group: the dot on the scooter shows where it lives.</p>
         </div>
         <div className="ss">
           <div className="ss-media">
-            <div className="ss-pic" style={{ background: views ? undefined : "var(--bg2)" }}>
-              <div className="ss-photo" key={picture.src}>
-                <FitPhoto src={picture.src} alt={picture.alt} />
+            <div className="ss-pic">
+              {/* eslint-disable-next-line @next/next/no-img-element -- dynamic /media route */}
+              <img className="ss-bg" src={picture.src} alt="" aria-hidden="true" decoding="async" key={`bg-${picture.src}`} />
+              <div className="ss-stage" key={picture.src} style={{ ["--ar" as string]: picture.ratio }}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- dynamic /media route */}
+                <img src={picture.src} alt={picture.alt} decoding="async" />
+                {groups.map((group, index) => {
+                  const spot = picture.spots[group.title];
+                  if (!spot) return null;
+                  return (
+                    <button
+                      key={group.title}
+                      type="button"
+                      className={index === active ? "spot on" : "spot"}
+                      style={{ left: `${spot.x}%`, top: `${spot.y}%` }}
+                      onClick={() => setActive(index)}
+                      aria-label={`Show ${group.title}`}
+                      aria-pressed={index === active}
+                    >
+                      {index + 1}
+                    </button>
+                  );
+                })}
               </div>
-              {views
-                ? groups.map((group, index) => {
-                    const spot = MIRA_SPOTS[group.title]?.[view];
-                    if (!spot) return null;
-                    return (
-                      <button
-                        key={group.title}
-                        type="button"
-                        className={index === active ? "spot on" : "spot"}
-                        style={{ left: spot.x, top: spot.y }}
-                        onClick={() => setActive(index)}
-                        aria-label={`Show ${group.title}`}
-                        aria-pressed={index === active}
-                      >
-                        {index + 1}
-                      </button>
-                    );
-                  })
-                : null}
               {current ? (
                 <p className="ss-caption" aria-live="polite">
                   <span aria-hidden="true" />
-                  <b>{current.title}</b>{step ? ` · ${step.part}` : ""}
+                  <b>{current.title}</b>{part ? ` · ${part}` : ""}
                 </p>
               ) : null}
             </div>
-            {views ? (
-              <div className="ss-colours" aria-label="Colour">
+            {views.length > 1 ? (
+              <div className="ss-colours" aria-label="Photo">
                 {views.map((item, index) => (
-                  <button key={item.name} type="button" className={index === view ? "swatch-btn on" : "swatch-btn"} aria-pressed={index === view} onClick={() => setView(index)}>
+                  <button key={item.name} type="button" className={index === view ? "swatch-btn on" : "swatch-btn"} aria-pressed={index === view} onClick={() => setPick({ index, title })}>
                     <i style={{ background: item.swatch }} />
                     {item.name}
                   </button>
@@ -108,7 +114,7 @@ export function SpecStory({ model }: { model: ModelId }) {
                 <button type="button" className="ss-card-head" onClick={() => setActive(index)} aria-pressed={index === active}>
                   <span className="ss-num">{index + 1}</span>
                   <h3>{group.title}</h3>
-                  {steps[group.title] ? <small>{steps[group.title].part}</small> : null}
+                  {parts[group.title] ? <small>{parts[group.title]}</small> : null}
                 </button>
                 <dl>
                   {group.rows.map(([label, value], row) => (
