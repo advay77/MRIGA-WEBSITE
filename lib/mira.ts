@@ -23,16 +23,3 @@ export const MIRA_MOMENTS = [
   { src: "/media/mira-life-9", alt: "A rider in a helmet on a Caramel Mocha MIRA" },
   { src: "/media/mira-life-10", alt: "Two riders with Barbie Blush and Caramel Mocha MIRA scooters" },
 ] as const;
-
-// MIRA page: studio views and details, shown in the "every angle" gallery above the specifications.
-export const MIRA_VIEWS = [
-  { src: "/media/mira-view-1", alt: "MIRA in Barbie Blush from the front, ring-lit headlamp" },
-  { src: "/media/mira-view-2", alt: "MIRA in Barbie Blush from the side, with backrest and tan seat" },
-  { src: "/media/mira-view-3", alt: "Close-up of the Barbie Blush front wheel and flower badge" },
-  { src: "/media/mira-view-4", alt: "MIRA in Honey Peach from the front" },
-  { src: "/media/mira-view-5", alt: "MIRA in Honey Peach from the side" },
-  { src: "/media/mira-view-6", alt: "Close-up of the MRIGA × Garow decal on the front panel" },
-  { src: "/media/mira-view-7", alt: "Close-up of the yellow MRIGA × Garow decal" },
-  { src: "/media/mira-view-8", alt: "A rider on a Barbie Blush MIRA under bougainvillea" },
-  { src: "/media/mira-view-9", alt: "A rider seated on a Honey Peach MIRA outside a café" },
-] as const;

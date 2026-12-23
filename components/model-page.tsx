@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CatalogueActions } from "@/components/catalogue-actions";
 import { Reveal } from "@/components/reveal";
-import { MiraViews } from "@/components/mira-moments";
 import { FitPhoto } from "@/components/fit-photo";
 import { Accessories, SpecStory } from "@/components/spec-story";
 import { useModels, useSiteContent } from "@/components/site-content";
@@ -125,12 +124,6 @@ export function ModelPage({ model, initialColour = "" }: { model: ModelId; initi
           </div>
         </div>
       </section>
-
-      {star ? (
-        <section className="sec views-sec" style={{ paddingTop: 0 }}>
-          <div className="wrap"><MiraViews /></div>
-        </section>
-      ) : null}
 
       <SpecStory model={model} />
 

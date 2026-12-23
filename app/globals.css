@@ -981,7 +981,6 @@ a.ulink{display:inline-flex;align-items:center;gap:6px}
 @media (prefers-reduced-motion:reduce){.moment img,.mira-glimpse .glimpse{transition:none}.lightbox[open]{animation:none}}
 /* MIRA page: every-angle gallery reuses the moments grid */
 #views-title{scroll-margin-top:110px}
-.views-sec .moments{padding-top:24px}
 /* Scooter photos: always the whole photo (fitted, never cropped), with a soft blurred copy
    of the same photo filling the frame around it. Works for any upload shape and screen size. */
 .fit-frame{position:relative;aspect-ratio:auto;height:clamp(320px,68vh,640px);background:var(--bg2);isolation:isolate}

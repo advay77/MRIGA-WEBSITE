@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { MIRA_MOMENTS, MIRA_VIEWS } from "@/lib/mira";
+import { MIRA_MOMENTS } from "@/lib/mira";
 
 type Photo = { readonly src: string; readonly alt: string };
 
@@ -14,19 +14,6 @@ export function MiraMoments() {
       kicker="MIRA moments"
       title="MIRA, out in the world."
       sub="Barbie Blush, Honey Peach and Caramel Mocha, ridden by real people. Tap a photo to see it full size."
-    />
-  );
-}
-
-// MIRA page: studio views and details above the specifications.
-export function MiraViews() {
-  return (
-    <PhotoGallery
-      photos={MIRA_VIEWS}
-      id="views-title"
-      kicker="Every angle"
-      title="MIRA, up close."
-      sub="Front, side and the little details: the ring-lit headlamp, the flower badges and the MRIGA × Garow decals. Tap a photo to see it full size."
     />
   );
 }
