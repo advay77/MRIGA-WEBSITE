@@ -123,7 +123,10 @@ export function Turnstile({ action }: { action: string }) {
           "before-interactive-callback": () => {
             if (!box.current) return;
             box.current.dataset.interactive = "1";
-            box.current.scrollIntoView({ block: "center", behavior: "smooth" });
+            // Bring the check into view only for someone using this form; a check that wakes up
+            // on page load must not drag the page away from what the visitor is reading.
+            const form = box.current.closest("form");
+            if (form && form.contains(document.activeElement)) box.current.scrollIntoView({ block: "center", behavior: "smooth" });
           },
           "after-interactive-callback": () => {
             if (box.current) delete box.current.dataset.interactive;

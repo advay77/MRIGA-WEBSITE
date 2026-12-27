@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { createContext, useContext, useEffect, useRef, useState, type FormEvent } from "react";
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { submitDealerApplication, trackDealerApplication } from "@/lib/actions";
 import { useModels, useSiteContent } from "@/components/site-content";
 import { SEND_FAILED, sendWithTurnstile, Turnstile } from "@/components/turnstile";
@@ -25,6 +25,19 @@ const NAV = [
 // One switch for every looping video on the page (the Pause videos button and Reduce Motion).
 const Paused = createContext(false);
 
+// Which video has its sound on: one at a time, so two soundtracks never play together.
+const Sound = createContext<{ active: string | null; set: (src: string | null) => void }>({ active: null, set: () => {} });
+
+const CURTAIN_KEY = "mriga-dealers-curtain";
+const noSubscribe = () => () => {};
+function readCurtainSeen() {
+  try {
+    return window.sessionStorage.getItem(CURTAIN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 function usePrefersReducedMotion() {
   const [reduced, setReduced] = useState(false);
   useEffect(() => {
@@ -38,8 +51,10 @@ function usePrefersReducedMotion() {
 }
 
 // A silent looping video that plays only while it is on screen and not paused.
-function Reel({ video, className = "", sound = false, videoRef }: { video: DealerVideo; className?: string; sound?: boolean; videoRef?: (el: HTMLVideoElement | null) => void }) {
+function Reel({ video, className = "", hold = false, videoRef }: { video: DealerVideo; className?: string; hold?: boolean; videoRef?: (el: HTMLVideoElement | null) => void }) {
   const paused = useContext(Paused);
+  const { active, set } = useContext(Sound);
+  const sound = active === video.src;
   const own = useRef<HTMLVideoElement | null>(null);
   const [visible, setVisible] = useState(false);
 
@@ -51,12 +66,14 @@ function Reel({ video, className = "", sound = false, videoRef }: { video: Deale
     return () => watch.disconnect();
   }, []);
 
+  // Sound on always plays that video (even with videos paused); otherwise it loops silently while on screen.
   useEffect(() => {
     const el = own.current;
     if (!el) return;
-    if (visible && !paused) el.play().catch(() => {});
+    el.muted = !sound;
+    if (visible && (sound || (!paused && !hold))) el.play().catch(() => {});
     else el.pause();
-  }, [visible, paused]);
+  }, [visible, paused, hold, sound]);
 
   return (
     <div className={`dl-frame dl-reel ${className}`}>
@@ -64,13 +81,39 @@ function Reel({ video, className = "", sound = false, videoRef }: { video: Deale
         ref={(el) => { own.current = el; videoRef?.(el); }}
         src={video.src}
         poster={video.poster}
-        muted={!sound}
+        muted
         loop
         playsInline
         preload="none"
         aria-label={video.label}
       />
       <span className="dl-vtag">Video</span>
+      <button type="button" className="dl-snd" aria-pressed={sound} aria-label={`${sound ? "Turn sound off" : "Turn sound on"}: ${video.label}`} onClick={() => set(sound ? null : video.src)}>
+        {sound ? (
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" /><path d="M15.5 8.5a5 5 0 0 1 0 7" /><path d="M18.5 5.5a9 9 0 0 1 0 13" /></svg>
+        ) : (
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" /><path d="m22 9-6 6" /><path d="m16 9 6 6" /></svg>
+        )}
+      </button>
+    </div>
+  );
+}
+
+// Velvet curtains over the hero on the first visit of a session. A tap draws them back to the
+// sides, ties them, and fades them away; with Reduce Motion they simply open. The page below the
+// hero stays usable while they are closed.
+function Curtain({ state, onOpen }: { state: "closed" | "opening" | "fading"; onOpen: () => void }) {
+  return (
+    <div className={`dl-curtain is-${state}`}>
+      <div className="dl-cpanel is-l" aria-hidden="true" />
+      <div className="dl-cpanel is-r" aria-hidden="true" />
+      <span className="dl-tie is-l" aria-hidden="true" />
+      <span className="dl-tie is-r" aria-hidden="true" />
+      <div className="dl-pelmet" aria-hidden="true"><i /></div>
+      <button type="button" className="dl-cue" onClick={onOpen} disabled={state !== "closed"} aria-label="Open the curtains and see the dealer page">
+        <span className="dl-seal" aria-hidden="true">MRIGA</span>
+        <span className="dl-cue-text" aria-hidden="true">Tap to open the showroom</span>
+      </button>
     </div>
   );
 }
@@ -119,7 +162,37 @@ export function DealersPage() {
 
   const [openFaq, setOpenFaq] = useState(0);
   const story = useRef<HTMLVideoElement | null>(null);
-  const [sound, setSound] = useState(false);
+  const [soundSrc, setSoundSrc] = useState<string | null>(null);
+  const sound = soundSrc === DEALER_VIDEOS.ourStory.src;
+
+  // Curtain: closed → opening (draw back) → fading → gone. Hero videos wait until it has opened.
+  // A visitor who already opened it this session never sees it again.
+  const seen = useSyncExternalStore(noSubscribe, readCurtainSeen, () => false);
+  const [curtainState, setCurtain] = useState<"closed" | "opening" | "fading" | "gone">("closed");
+  const [opened, setHeroReady] = useState(false);
+  const curtain = curtainState === "closed" && seen ? "gone" : curtainState;
+  const heroReady = opened || (curtainState === "closed" && seen);
+  const timers = useRef<number[]>([]);
+
+  useEffect(() => {
+    const pending = timers.current;
+    return () => pending.forEach((id) => window.clearTimeout(id));
+  }, []);
+
+  function openCurtain() {
+    try { window.sessionStorage.setItem(CURTAIN_KEY, "1"); } catch {}
+    if (reduced) {
+      setCurtain("gone");
+      setHeroReady(true);
+      return;
+    }
+    setCurtain("opening");
+    timers.current.push(
+      window.setTimeout(() => setHeroReady(true), 2600),
+      window.setTimeout(() => setCurtain("fading"), 4700),
+      window.setTimeout(() => setCurtain("gone"), 5900),
+    );
+  }
 
   const range = RANGE[model];
   const counts = {
@@ -134,17 +207,11 @@ export function DealersPage() {
     setShown(0);
   }
 
+  // The story's own button restarts it from the top with sound.
   function toggleSound() {
     const el = story.current;
-    const on = !sound;
-    if (el) {
-      el.muted = !on;
-      if (on) {
-        el.currentTime = 0;
-        el.play().catch(() => {});
-      }
-    }
-    setSound(on);
+    if (!sound && el) el.currentTime = 0;
+    setSoundSrc(sound ? null : DEALER_VIDEOS.ourStory.src);
   }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -190,8 +257,10 @@ export function DealersPage() {
 
   return (
     <Paused.Provider value={paused}>
+      <Sound.Provider value={{ active: soundSrc, set: setSoundSrc }}>
       <main className="page dl">
-        <section className="dl-hero wrap">
+        <div className={`dl-opening is-${curtain}`}>
+        <section className="dl-hero wrap" inert={curtain === "closed" ? true : undefined}>
           <div className="dl-hero-copy">
             <p className="dl-kicker">For showrooms and dealers</p>
             <h1 className="dl-h1">Sell MRIGA.</h1>
@@ -205,9 +274,11 @@ export function DealersPage() {
             </button>
           </div>
           <div className="dl-hero-reels">
-            {HERO_REELS.map((video, index) => <Reel key={video.src} video={video} className={`r${index}`} />)}
+            {HERO_REELS.map((video, index) => <Reel key={video.src} video={video} className={`r${index}`} hold={!heroReady} />)}
           </div>
         </section>
+        {curtain !== "gone" ? <Curtain state={curtain} onOpen={openCurtain} /> : null}
+        </div>
 
         <nav className="dl-nav" aria-label="On this page">
           <div className="wrap dl-nav-in">
@@ -271,7 +342,7 @@ export function DealersPage() {
                   <figure><Photo slot="founder-jiten" label={content.founder3} className="dl-founder" /><figcaption><b>{content.founder3}</b>Founder</figcaption></figure>
                 </div>
               </div>
-              <Reel video={DEALER_VIDEOS.ourStory} sound={sound} videoRef={(el) => { story.current = el; }} className="dl-story-reel" />
+              <Reel video={DEALER_VIDEOS.ourStory} videoRef={(el) => { story.current = el; }} className="dl-story-reel" />
             </div>
           </section>
 
@@ -436,6 +507,7 @@ export function DealersPage() {
           </section>
         </div>
       </main>
+      </Sound.Provider>
     </Paused.Provider>
   );
 }
