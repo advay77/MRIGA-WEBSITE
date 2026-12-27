@@ -75,6 +75,9 @@ export function CollectionPage() {
         <div className={`xp-bento ${layout}`}>
           {showMira ? (
             <article className="xp-card xp-mira">
+              {/* Wide card only: a soft, blurred copy of the photo fills the space beside the whole photo. */}
+              {/* eslint-disable-next-line @next/next/no-img-element -- dynamic /media route */}
+              <img className="xp-blur" src={SLIDES[slide].src} alt="" aria-hidden="true" decoding="async" />
               {SLIDES.map((item, index) => (
                 // eslint-disable-next-line @next/next/no-img-element -- dynamic /media route
                 <img

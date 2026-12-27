@@ -9,6 +9,9 @@ export const CONTENT_FIELDS = [
   { key: "instagram", label: "Instagram URL", fallback: "https://www.instagram.com/ridemriga/" },
   { key: "heroLead", label: "Home introduction", fallback: "MIRA by MRIGA. Smart mobility. Sustainable future. See it in Barbie Blush, Honey Peach and Caramel Mocha at the Rohini showroom." },
   { key: "aboutLead", label: "About introduction", fallback: "MRIGA is an electric-scooter company from Rohini, New Delhi. MIRA is the first model." },
+  { key: "aboutFounded", label: "Year MRIGA started (About page; leave empty to hide)", fallback: "" },
+  { key: "aboutMission", label: "Our mission (About page)", fallback: "Make electric scooters that Indian families can afford, ride every day and get serviced close to home." },
+  { key: "aboutVision", label: "Our vision (About page)", fallback: "Cleaner air in every Indian city, with an electric scooter in every home that needs one." },
   { key: "lithiumPrice", label: "MIRA lithium price", fallback: "₹75,000" },
   { key: "lithiumDetail", label: "MIRA lithium detail", fallback: "Up to 85 km on a single charge with the LiFePO4 battery. 3-year warranty on the motor, controller, battery and charger." },
   { key: "leadPrice", label: "MIRA lead-acid price", fallback: "₹62,000" },
@@ -16,6 +19,8 @@ export const CONTENT_FIELDS = [
   { key: "founder1", label: "Founder 1", fallback: "Pankaj Jain" },
   { key: "founder2", label: "Founder 2", fallback: "Ashish Jain" },
   { key: "founder3", label: "Founder 3", fallback: "Jiten Jain" },
+  { key: "founder2Role", label: "Founder 2: one line on their role (leave empty to hide)", fallback: "" },
+  { key: "founder3Role", label: "Founder 3: one line on their role (leave empty to hide)", fallback: "" },
 ] as const;
 
 export type ContentKey = (typeof CONTENT_FIELDS)[number]["key"];
@@ -27,9 +32,9 @@ export function contentDefaults(): SiteContent {
 
 export const CONTENT_GROUPS = [
   { id: "showroom", title: "Showroom", note: "Phone, WhatsApp, the MRIGA Online and after-sales numbers, address, and Instagram. These appear in the footer, on Contact, and on the WhatsApp buttons.", keys: ["phone", "phoneHref", "whatsapp", "onlinePhone", "servicePhone", "email", "address", "instagram"] },
-  { id: "pages", title: "Home and About", note: "The introduction on the home page and the About page.", keys: ["heroLead", "aboutLead"] },
+  { id: "pages", title: "Home and About", note: "The introduction on the home page, and the About page: introduction, year started, mission and vision.", keys: ["heroLead", "aboutLead", "aboutFounded", "aboutMission", "aboutVision"] },
   { id: "mira", title: "MIRA", note: "Prices and warranty lines on the home page, Explore, and the MIRA page.", keys: ["lithiumPrice", "lithiumDetail", "leadPrice", "leadDetail"] },
-  { id: "founders", title: "Founder names", note: "Names on About and Contact. Photos are changed in the Photos section.", keys: ["founder1", "founder2", "founder3"] },
+  { id: "founders", title: "Founders", note: "Names on About and Contact, and a line on each founder's role for the About page. Photos are changed in the Photos section.", keys: ["founder1", "founder2", "founder3", "founder2Role", "founder3Role"] },
 ] as const;
 
 export const MEDIA_SLOTS = [
