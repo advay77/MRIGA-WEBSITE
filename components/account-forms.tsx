@@ -54,8 +54,8 @@ export function ProfileForm({ profile }: { profile: Profile }) {
           <select id="acct-model" name="preferredModel" className="plain-in" defaultValue={profile.preferredModel ?? ""}>
             <option value="">Not decided</option>
             <option value="MIRA">MIRA (on sale)</option>
-            <option value="RIVA">RIVA (coming soon)</option>
-            <option value="VIRA">VIRA (coming soon)</option>
+            <option value="RIVA">RIVA</option>
+            <option value="VIRA">VIRA</option>
           </select>
         </div>
         <label className="check acct-check">

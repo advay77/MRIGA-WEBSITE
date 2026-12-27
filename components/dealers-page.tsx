@@ -9,8 +9,8 @@ import { WhatsAppButton } from "@/components/whatsapp-button";
 
 const MODELS = [
   { key: "MIRA", sub: "Available now" },
-  { key: "RIVA", sub: "Coming soon" },
-  { key: "VIRA", sub: "Coming soon" },
+  { key: "RIVA", sub: "Connected · keyless" },
+  { key: "VIRA", sub: "Connected · keyless" },
 ] as const;
 
 type ModelKey = (typeof MODELS)[number]["key"];

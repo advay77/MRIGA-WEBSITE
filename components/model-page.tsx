@@ -49,7 +49,7 @@ export function ModelPage({ model, initialColour = "" }: { model: ModelId; initi
       <Reveal />
       <section className="phead model-head">
         <div className="wrap">
-          <span className={star ? "eyebrow star-badge" : "eyebrow"}><span className="dot" />{star ? "★ Star product · on sale now" : `${spec.status} · ${spec.name}`}</span>
+          <span className={star ? "eyebrow star-badge" : "eyebrow"}><span className="dot" />{star ? "★ Star product · on sale now" : spec.status ? `${spec.status} · ${spec.name}` : `${spec.name} by MRIGA`}</span>
           <h1 className="h1 mixed model-title" data-reveal>{spec.name}</h1>
           <p className="lead model-tagline" data-reveal>{spec.tagline} {spec.summary}</p>
           <div data-reveal><CatalogueActions model={model} name={spec.name} /></div>
@@ -153,8 +153,8 @@ export function ModelPage({ model, initialColour = "" }: { model: ModelId; initi
           <div className="kicker">The three models</div>
           <div className="model-links">
             <Link href="/mira" className={star ? "on star-link" : "star-link"}>MIRA<span>★ Star product · on sale</span></Link>
-            <Link href="/riva" className={model === "riva" ? "on" : undefined}>RIVA<span>{specs.riva.status} · connected</span></Link>
-            <Link href="/vira" className={model === "vira" ? "on" : undefined}>VIRA<span>{specs.vira.status} · connected</span></Link>
+            <Link href="/riva" className={model === "riva" ? "on" : undefined}>RIVA<span>{specs.riva.status ? `${specs.riva.status} · connected` : "Connected · keyless"}</span></Link>
+            <Link href="/vira" className={model === "vira" ? "on" : undefined}>VIRA<span>{specs.vira.status ? `${specs.vira.status} · connected` : "Connected · keyless"}</span></Link>
           </div>
         </div>
       </section>

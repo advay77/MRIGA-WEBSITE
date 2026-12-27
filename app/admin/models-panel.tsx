@@ -50,7 +50,7 @@ export async function ModelsPanel({ query }: { query: Query }) {
         {MODEL_IDS.map((model) => (
           <Link key={model} href={`/admin?section=models&model=${model}`} className={model === id ? "on" : undefined} aria-current={model === id ? "page" : undefined}>
             <b>{model === "mira" ? "★ " : ""}{SPECS[model].name}</b>
-            <small>{specs[model].status} · {photos[model].length} {photos[model].length === 1 ? "photo" : "photos"}</small>
+            <small>{specs[model].status ? `${specs[model].status} · ` : ""}{photos[model].length} {photos[model].length === 1 ? "photo" : "photos"}</small>
           </Link>
         ))}
       </nav>
@@ -60,7 +60,7 @@ export async function ModelsPanel({ query }: { query: Query }) {
           <h2>{spec.name}</h2>
           <p>{spec.tagline}</p>
           <div className="model-facts">
-            <span className="pill-s">{spec.status}</span>
+            {spec.status ? <span className="pill-s">{spec.status}</span> : null}
             <span className="pill-s">{live} {live === 1 ? "photo" : "photos"} on the site</span>
             <span className={override ? "pill-s edited" : "pill-s"}>{override ? `Text edited ${override.updatedAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" })}` : "Original specifications"}</span>
           </div>
@@ -206,9 +206,9 @@ export async function ModelsPanel({ query }: { query: Query }) {
           <div className="field-grid">
             <div className="fld">
               <label htmlFor="mf-status">Status label</label>
-              <input id="mf-status" name="status" className="plain-in" list="status-presets" maxLength={40} required defaultValue={spec.status} />
+              <input id="mf-status" name="status" className="plain-in" list="status-presets" maxLength={40} defaultValue={spec.status} />
               <datalist id="status-presets">{STATUS_PRESETS.map((item) => <option key={item} value={item} />)}</datalist>
-              <small className="fld-hint">The badge on cards and the catalogue cover, e.g. Coming soon or On sale now.</small>
+              <small className="fld-hint">The badge on cards and the catalogue cover, e.g. On sale now or Pre-booking open. Leave empty for no badge.</small>
             </div>
             <div className="fld">
               <label htmlFor="mf-tagline">Tagline</label>

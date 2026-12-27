@@ -136,7 +136,7 @@ export function SpecStory({ model }: { model: ModelId }) {
                   </>
                 ) : (
                   <>
-                    <p className="ss-price-k">{spec.status}</p>
+                    {spec.status ? <p className="ss-price-k">{spec.status}</p> : null}
                     <p className="ss-price-v">{spec.name}</p>
                   </>
                 )}

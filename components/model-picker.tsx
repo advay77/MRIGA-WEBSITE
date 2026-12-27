@@ -79,7 +79,7 @@ export function ModelPicker() {
               onClick={() => setActive(id)}
             >
               <b>{id === "mira" ? "★ " : ""}{specs[id].name}</b>
-              <small>{specs[id].status}</small>
+              {specs[id].status ? <small>{specs[id].status}</small> : null}
             </button>
           ))}
         </div>
@@ -123,7 +123,7 @@ export function ModelPicker() {
           </div>
 
           <div className="pk-info">
-            <span className={star ? "pk-badge star" : "pk-badge"}>{star ? "★ " : ""}{spec.status}</span>
+            {spec.status ? <span className={star ? "pk-badge star" : "pk-badge"}>{star ? "★ " : ""}{spec.status}</span> : null}
             <h3>{spec.name}</h3>
             <p className="pk-tag">{spec.tagline}</p>
             <p className="pk-sum">{spec.summary}</p>
@@ -157,7 +157,6 @@ export function ModelPicker() {
               </thead>
               <tbody>
                 {[
-                  ["Status", (id: ModelId) => specs[id].status],
                   ["Range", (id: ModelId) => row(specs[id], /^range/i) ?? "—"],
                   ["Top speed", (id: ModelId) => row(specs[id], /top speed/i) ?? "—"],
                   ["Motor", (id: ModelId) => row(specs[id], /^motor/i) ?? "—"],

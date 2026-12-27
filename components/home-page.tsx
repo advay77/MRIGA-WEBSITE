@@ -114,7 +114,7 @@ export function HomePage() {
               <article className="card lift big rv-s">
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
                   <div>
-                    <span className="tag">{specs.vira.status}</span>
+                    {specs.vira.status ? <span className="tag">{specs.vira.status}</span> : null}
                     <h3 className="mname">VIRA</h3>
                     <p className="mtag">{specs.vira.tagline}</p>
                   </div>
@@ -132,7 +132,7 @@ export function HomePage() {
               <div className="stack">
                 <article className="card lift mini rv-s">
                   <div>
-                    <span className="tag">{specs.riva.status}</span>
+                    {specs.riva.status ? <span className="tag">{specs.riva.status}</span> : null}
                     <h3 className="mname">RIVA</h3>
                     <p className="mtag">{specs.riva.tagline}</p>
                     <p className="desc">{specs.riva.summary}</p>

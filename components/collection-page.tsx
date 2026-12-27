@@ -119,7 +119,7 @@ export function CollectionPage() {
                 <div className="xp-glass">
                   <div className="xp-glass-head">
                     <h2>{spec.name}</h2>
-                    <span>{spec.status}</span>
+                    {spec.status ? <span>{spec.status}</span> : null}
                   </div>
                   <p className="xp-tag">{spec.tagline}</p>
                   <p className="xp-text">{spec.summary}</p>

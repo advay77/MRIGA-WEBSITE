@@ -56,7 +56,7 @@
     },
     "riva": {
       "name": "RIVA",
-      "status": "Coming soon",
+      "status": "",
       "tagline": "Connected, keyless, app-first.",
       "summary": "Everything in MIRA's frame, plus a full mobile app, keyless smart-card entry and Find My Scooter.",
       "app": true,
@@ -98,7 +98,7 @@
     },
     "vira": {
       "name": "VIRA",
-      "status": "Coming soon",
+      "status": "",
       "tagline": "Smart security, made for the city.",
       "summary": "A connected scooter with keyless entry, a full mobile app, Find My Scooter and reverse mode.",
       "app": true,

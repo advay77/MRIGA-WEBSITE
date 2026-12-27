@@ -13,7 +13,7 @@ import { DEFAULT_ACCESSORIES, accessoryListSchema, accessorySlotId, type Accesso
 // anything missing falls back to lib/specs.json, so a bad or partial row never breaks a page.
 const short = (max: number) => z.string().trim().max(max);
 export const modelOverrideSchema = z.object({
-  status: short(40).min(1),
+  status: short(40),
   tagline: short(120).min(1),
   summary: short(400).min(1),
   app: z.boolean(),

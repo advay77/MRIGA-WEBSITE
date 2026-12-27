@@ -127,9 +127,11 @@ export async function GET(request: Request, context: { params: Promise<{ model: 
   if (logo) cover.drawImage(logo, { x: M, y: H - M - 44, width: 44, height: 44 });
   cover.drawText("MRIGA", { x: M + 56, y: H - M - 30, size: 18, font: serif, color: CREAM });
   const badge = plain(spec.status.toUpperCase());
-  const badgeWidth = bold.widthOfTextAtSize(badge, 9) + 22;
-  cover.drawRectangle({ x: W - M - badgeWidth, y: H - M - 34, width: badgeWidth, height: 22, color: id === "mira" ? ACCENT : rgb(0.45, 0.16, 0.24) });
-  cover.drawText(badge, { x: W - M - badgeWidth + 11, y: H - M - 26.5, size: 9, font: bold, color: WHITE });
+  if (badge) {
+    const badgeWidth = bold.widthOfTextAtSize(badge, 9) + 22;
+    cover.drawRectangle({ x: W - M - badgeWidth, y: H - M - 34, width: badgeWidth, height: 22, color: id === "mira" ? ACCENT : rgb(0.45, 0.16, 0.24) });
+    cover.drawText(badge, { x: W - M - badgeWidth + 11, y: H - M - 26.5, size: 9, font: bold, color: WHITE });
+  }
 
   const photoTop = H - 130;
   const photoHeight = 360;
