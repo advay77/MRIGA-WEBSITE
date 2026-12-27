@@ -83,6 +83,12 @@ export const MEDIA_SLOTS = [
   { id: "vira-3", label: "Racing White · 1", group: "vira", fallback: "vira/white.jpg" },
   { id: "vira-4", label: "Racing White · 2", group: "vira", fallback: "vira/white-2.jpg" },
   { id: "vira-5", label: "Lunar Silver", group: "vira", fallback: "vira/grey.jpg" },
+  // Rohini showroom photos on the Dealers page, taken from the showroom videos.
+  { id: "dealer-showroom-1", label: "From the street", group: "dealers", fallback: "dealers/showroom-1.webp" },
+  { id: "dealer-showroom-2", label: "The entrance", group: "dealers", fallback: "dealers/showroom-2.webp" },
+  { id: "dealer-showroom-3", label: "The floor", group: "dealers", fallback: "dealers/showroom-3.webp" },
+  { id: "dealer-showroom-4", label: "MIRA corner", group: "dealers", fallback: "dealers/showroom-4.webp" },
+  { id: "dealer-showroom-5", label: "Logo wall", group: "dealers", fallback: "dealers/showroom-5.webp" },
   // Accessory photos, one per accessory row (admin: Models → Accessories). No upload = an icon.
   ...(["mira", "riva", "vira"] as const).flatMap((model) =>
     Array.from({ length: 8 }, (_, index) => ({ id: `acc-${model}-${index + 1}`, label: `${model.toUpperCase()} accessory ${index + 1}`, group: `acc-${model}`, fallback: "logo.png" })),
@@ -94,6 +100,7 @@ export const PHOTO_GROUPS = [
   { id: "brand", title: "Brand", note: "The mark in the navigation and footer." },
   { id: "founders", title: "Founders", note: "Passport-style portraits on the About page. Upload a tall photo (about 2:3) to replace one." },
   { id: "mira-views", title: "MIRA every angle", note: "Scooter views on the MIRA page, between the photos and the specifications, in this order. Upload a tall photo (about 4:5)." },
+  { id: "dealers", title: "Dealers page showroom", note: "Photos of the Rohini showroom on the Dealers page, in this order. Upload a tall photo (about 9:16)." },
   { id: "mira-life", title: "MIRA moments", note: "Rider photos in the MIRA gallery on Explore, in this order. The first four also rotate on the Home MIRA card. Upload a tall photo (about 3:4)." },
 ] as const;
 

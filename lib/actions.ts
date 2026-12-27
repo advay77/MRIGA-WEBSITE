@@ -117,6 +117,36 @@ export async function submitDealerApplication(form: FormData) {
   }
 }
 
+const TRACK_NOT_FOUND = "No application matches that reference and phone number. Check both and try again.";
+
+// Public status lookup for a dealer enquiry: the reference alone is not enough, the phone
+// number it was sent with must match too.
+export async function trackDealerApplication(form: FormData) {
+  const blocked = await guard(form, "dealer-track", 10, HOUR);
+  if (blocked) return { ok: false as const, error: blocked, retry: blocked === NOT_HUMAN };
+  const reference = text(form, "reference").trim().toUpperCase();
+  const phone = normalizePhone(text(form, "phone"));
+  if (!reference.startsWith("MRG-DLR-") || reference.length > 20 || phone.length < 10) {
+    return { ok: false as const, error: "Enter the reference we sent you, like MRG-DLR-123456, and the phone number you applied with." };
+  }
+  try {
+    const row = await prisma.dealerApplication.findUnique({ where: { reference }, select: { phone: true, status: true, model: true, location: true, createdAt: true, statusAt: true } });
+    if (!row || row.phone !== phone) return { ok: false as const, error: TRACK_NOT_FOUND };
+    return {
+      ok: true as const,
+      reference,
+      status: row.status,
+      model: row.model,
+      location: row.location,
+      sent: row.createdAt.toISOString(),
+      updated: row.statusAt ? row.statusAt.toISOString() : null,
+    };
+  } catch {
+    console.error("dealer lookup failed");
+    return { ok: false as const, error: UNAVAILABLE };
+  }
+}
+
 export async function signIn(form: FormData) {
   const desk = deskOf(text(form, "desk"));
   const blocked = await guard(form, `login-${desk}`, desk === "admin" ? 5 : 10, 15 * MINUTE);
