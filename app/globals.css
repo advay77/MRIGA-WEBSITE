@@ -1257,17 +1257,22 @@ a.ulink{display:inline-flex;align-items:center;gap:6px}
 .dl-journey b{font-size:17px;color:#fff}
 .dl-journey small{font-size:12px;font-weight:700;color:var(--accent-glow)}
 .dl-num{font-family:var(--serif);font-size:30px;line-height:1;color:var(--accent-glow)}
-.dl-duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:20px}
 .dl-card{padding:26px;border-radius:24px;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px var(--dl-line);display:flex;flex-direction:column;gap:14px}
 .dl-card.is-dark{background:var(--dl-card);box-shadow:none}
-.dl-list{margin:0;padding:0 0 0 18px;display:flex;flex-direction:column;gap:10px;font-size:15px;line-height:1.55}
-.dl-founders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}
-.dl-founder{aspect-ratio:2/3;border-radius:18px}
-.dl-founders p{margin:0;display:flex;flex-direction:column;font-size:13px}
-.dl-founders p b{font-size:15px;color:#fff}
-.dl-story{display:grid;grid-template-columns:minmax(0,270px) minmax(0,1fr);gap:28px;align-items:center;padding:24px;border-radius:28px;background:var(--dl-card)}
-.dl-story>div:last-child{display:flex;flex-direction:column;gap:14px;align-items:flex-start}
 
+.dl-cover{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:28px;align-items:start;padding:28px;border-radius:24px;background:var(--dl-card);margin-bottom:20px}
+.dl-cover ul{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
+.dl-cover li{display:flex;flex-direction:column;gap:6px;font-size:14px;line-height:1.55;padding-left:14px;border-left:2px solid var(--accent-glow)}
+.dl-cover li b{font-size:15px;color:#fff}
+.dl-story{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:40px;align-items:center;padding:32px;border-radius:28px;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px var(--dl-line)}
+.dl-story-copy{display:flex;flex-direction:column;gap:16px;align-items:flex-start}
+.dl-p.is-large{font-size:19px;line-height:1.6;color:#fff;max-width:560px}
+.dl-founders{display:grid;grid-template-columns:repeat(2,140px);gap:12px 16px;margin-top:12px}
+.dl-founders-h{grid-column:1/-1;margin:0;font-size:13px;font-weight:700;color:var(--accent-glow)}
+.dl-founders figure{margin:0;display:flex;flex-direction:column;gap:8px}
+.dl-founder{aspect-ratio:2/3;border-radius:16px}
+.dl-founders figcaption{display:flex;flex-direction:column;font-size:13px}
+.dl-founders figcaption b{font-size:15px;color:#fff}
 .dl-quad,.dl-reels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .dl-owner{margin:0;display:flex;flex-direction:column;gap:10px}
 .dl-owner figcaption{font-size:14px;font-weight:600;color:#fff}
@@ -1328,7 +1333,9 @@ a.ulink{display:inline-flex;align-items:center;gap:6px}
 .dl-pick button.on{border-color:var(--accent-glow);background:color-mix(in srgb,var(--accent-glow) 18%,transparent)}
 
 @container (max-width:1000px){
-  .dl-hero,.dl-split,.dl-range,.dl-track,.dl-apply,.dl-duo{grid-template-columns:minmax(0,1fr)}
+  .dl-hero,.dl-split,.dl-range,.dl-track,.dl-apply,.dl-cover{grid-template-columns:minmax(0,1fr)}
+  .dl-cover ul{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dl-story{grid-template-columns:minmax(0,1fr) minmax(0,260px);gap:28px}
   .dl-journey{grid-template-columns:repeat(2,minmax(0,1fr))}
   .dl-stage{min-height:0}
   .dl-stage-media.is-tall,.dl-stage-media.is-photo{height:min(560px,110vw)}
@@ -1343,8 +1350,10 @@ a.ulink{display:inline-flex;align-items:center;gap:6px}
   .dl-showroom{grid-template-columns:repeat(2,minmax(0,1fr))}
   .dl-showroom .dl-showroom-tour{grid-column:span 2;grid-row:auto;max-width:300px;width:100%;justify-self:center}
   .dl-journey{grid-template-columns:minmax(0,1fr)}
-  .dl-story{grid-template-columns:minmax(0,1fr);justify-items:center}
-  .dl-story .dl-reel{max-width:280px;width:100%}
+  .dl-story{grid-template-columns:minmax(0,1fr);padding:22px}
+  .dl-story-reel{max-width:280px;width:100%;justify-self:center;grid-row:1}
+  .dl-cover ul{grid-template-columns:minmax(0,1fr)}
+  .dl-founders{grid-template-columns:repeat(2,minmax(0,1fr))}
   .dl-quad,.dl-reels{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}
   .dl-quad>*,.dl-reels>*{flex:0 0 62%;scroll-snap-align:start}
   .dl-thumbs{grid-template-columns:repeat(3,minmax(0,1fr))}

@@ -251,33 +251,27 @@ export function DealersPage() {
                 </li>
               ))}
             </ol>
-            <div className="dl-duo">
-              <div className="dl-card is-dark">
-                <h3 className="dl-h3">Your customers are looked after.</h3>
-                <ul className="dl-list">
-                  <li>{content.lithiumDetail}</li>
-                  <li>{content.leadDetail}</li>
-                  <li>One after-sales number for every MRIGA rider: {content.servicePhone}.</li>
-                  <li>Test rides booked on this website send riders to the showroom.</li>
-                </ul>
-              </div>
-              <div className="dl-card">
-                <h3 className="dl-h3">The people you will deal with.</h3>
-                <div className="dl-founders">
-                  <Photo slot="founder-ashish" label={content.founder2} className="dl-founder" />
-                  <Photo slot="founder-jiten" label={content.founder3} className="dl-founder" />
-                  <p><b>{content.founder2}</b><span>Founder</span></p>
-                  <p><b>{content.founder3}</b><span>Founder</span></p>
-                </div>
-              </div>
+            <div className="dl-cover">
+              <h3 className="dl-h3">Your customers are looked after.</h3>
+              <ul>
+                <li><b>LiFePO4 battery</b>{content.lithiumDetail}</li>
+                <li><b>SLA battery</b>{content.leadDetail}</li>
+                <li><b>After-sales</b>One number for every MRIGA rider: {content.servicePhone}.</li>
+                <li><b>Test rides</b>Riders who book on this website are sent to the showroom.</li>
+              </ul>
             </div>
             <div className="dl-story">
-              <Reel video={DEALER_VIDEOS.ourStory} sound={sound} videoRef={(el) => { story.current = el; }} />
-              <div>
+              <div className="dl-story-copy">
                 <h3 className="dl-h3">How MRIGA started.</h3>
-                <p className="dl-p">{STORY}</p>
+                <p className="dl-p is-large">{STORY}</p>
                 <button type="button" className="btn dl-btn-p" aria-pressed={sound} onClick={toggleSound}>{sound ? "Mute" : "Play with sound"}</button>
+                <div className="dl-founders">
+                  <p className="dl-founders-h">The people you will deal with</p>
+                  <figure><Photo slot="founder-ashish" label={content.founder2} className="dl-founder" /><figcaption><b>{content.founder2}</b>Founder</figcaption></figure>
+                  <figure><Photo slot="founder-jiten" label={content.founder3} className="dl-founder" /><figcaption><b>{content.founder3}</b>Founder</figcaption></figure>
+                </div>
               </div>
+              <Reel video={DEALER_VIDEOS.ourStory} sound={sound} videoRef={(el) => { story.current = el; }} className="dl-story-reel" />
             </div>
           </section>
 
