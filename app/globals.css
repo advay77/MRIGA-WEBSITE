@@ -1465,59 +1465,56 @@ a.ulink{display:inline-flex;align-items:center;gap:6px}
 .dl-snd[aria-pressed="true"]{background:var(--accent-glow);border-color:var(--accent-glow);color:#2A0812}
 .dl-snd:focus-visible,.dl-cue:focus-visible{outline:3px solid var(--accent-glow);outline-offset:3px}
 
-/* Dealers: velvet curtains over the hero */
+/* Dealers: velvet curtains over the hero.
+   Only transform and opacity animate on the hero (cheap for the GPU); the dim is a black layer
+   that fades instead of a filter on the whole section. The right panel is the left one inside a
+   full-size mirrored layer, so both run the same keyframes. */
 .dl-opening{position:relative;overflow:hidden;isolation:isolate}
-.dl-hero{transition:transform 3.4s cubic-bezier(.3,.1,.2,1) .9s,filter 3.4s ease .9s}
-.dl-opening.is-closed .dl-hero{transform:scale(.96);filter:brightness(.3) saturate(.6)}
-.dl-opening.is-opening .dl-hero-copy>*,.dl-opening.is-opening .dl-hero-reels>*{animation:dlRise 1.2s cubic-bezier(.2,.7,.2,1) both}
-.dl-opening.is-opening .dl-hero-copy>:nth-child(1){animation-delay:2.4s}
-.dl-opening.is-opening .dl-hero-copy>:nth-child(2){animation-delay:2.6s}
-.dl-opening.is-opening .dl-hero-copy>:nth-child(3){animation-delay:2.85s}
-.dl-opening.is-opening .dl-hero-copy>:nth-child(4){animation-delay:3.1s}
-.dl-opening.is-opening .dl-hero-copy>:nth-child(5){animation-delay:3.3s}
-.dl-opening.is-opening .dl-hero-reels>:nth-child(1){animation-delay:2.7s}
-.dl-opening.is-opening .dl-hero-reels>:nth-child(2){animation-delay:2.95s}
-.dl-opening.is-opening .dl-hero-reels>:nth-child(3){animation-delay:3.2s}
+.dl-opening::after{content:"";position:absolute;inset:0;z-index:3;background:#000;opacity:0;pointer-events:none}
+.dl-opening.is-closed::after{opacity:.7}
+.dl-opening.is-opening::after{transition:opacity 3.4s ease .9s}
+.dl-opening.is-closed .dl-hero{transform:scale(.96)}
+.dl-opening.is-opening .dl-hero{transition:transform 3.4s cubic-bezier(.3,.1,.2,1) .9s}
+.dl-opening.is-opening :is(.dl-hero-copy,.dl-hero-reels)>*{animation:dlRise 1.2s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(2.4s + var(--i,0) * .22s)}
+.dl-hero-copy>:nth-child(2),.dl-hero-reels>:nth-child(1){--i:1}
+.dl-hero-copy>:nth-child(3),.dl-hero-reels>:nth-child(2){--i:2}
+.dl-hero-copy>:nth-child(4),.dl-hero-reels>:nth-child(3){--i:3}
+.dl-hero-copy>:nth-child(5){--i:4}
 @keyframes dlRise{from{opacity:0;transform:translateY(28px)}}
 .dl-curtain{position:absolute;inset:0;z-index:4}
-.dl-curtain.is-opening,.dl-curtain.is-fading{pointer-events:none}
+.dl-curtain:not(.is-closed){pointer-events:none}
 .dl-curtain.is-fading{opacity:0;transition:opacity 1.1s ease}
-.dl-cpanel{position:absolute;top:0;bottom:0;width:52%;will-change:transform,clip-path;
+.dl-cpanel{position:absolute;top:0;bottom:0;left:0;width:52%;transform-origin:left center;clip-path:polygon(0 0,100% 0,100% 60%,100% 100%,0 100%);
   --v0:color-mix(in srgb,var(--dark) 62%,#000);--v1:var(--dark);--v2:var(--dark2);--v3:color-mix(in srgb,var(--dark2) 72%,#fff);
-  background:linear-gradient(180deg,rgba(0,0,0,.35),transparent 18%,transparent 70%,rgba(0,0,0,.45)),repeating-linear-gradient(90deg,var(--v0) 0,var(--v1) 14px,var(--v2) 26px,var(--v3) 30px,var(--v2) 38px,var(--v1) 52px,var(--v0) 64px);box-shadow:inset 0 -40px 60px -30px rgba(0,0,0,.6)}
+  background:linear-gradient(180deg,rgba(0,0,0,.35),transparent 18%,transparent 70%,rgba(0,0,0,.45)),repeating-linear-gradient(90deg,var(--v0) 0,var(--v1) 14px,var(--v2) 26px,var(--v3) 30px,var(--v2) 38px,var(--v1) 52px,var(--v0) 64px)}
+.dl-cmirror{position:absolute;inset:0;transform:scaleX(-1)}
 .dl-cpanel::before{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 40%,rgba(255,220,225,.14) 50%,transparent 60%) 100% 0/300% 100% no-repeat}
-.dl-curtain.is-opening .dl-cpanel::before{animation:dlSheen 3.8s ease both}
-@keyframes dlSheen{to{background-position:0 0}}
 .dl-cpanel::after{content:"";position:absolute;left:0;right:0;bottom:0;height:30px;background:repeating-linear-gradient(90deg,#E2B25C 0 3px,#9C6B22 3px 6px);-webkit-mask:linear-gradient(#000 40%,transparent);mask:linear-gradient(#000 40%,transparent)}
-.dl-cpanel.is-l{left:0;transform-origin:left center;clip-path:polygon(0 0,100% 0,100% 60%,100% 100%,0 100%)}
-.dl-cpanel.is-r{right:0;transform-origin:right center;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,0 60%)}
-.dl-curtain.is-closed .dl-cpanel.is-l{animation:dlSwayL 5s ease-in-out infinite}
-.dl-curtain.is-closed .dl-cpanel.is-r{animation:dlSwayR 5s ease-in-out infinite}
-@keyframes dlSwayL{50%{transform:skewX(.6deg)}}@keyframes dlSwayR{50%{transform:skewX(-.6deg)}}
-.dl-curtain:is(.is-opening,.is-fading) .dl-cpanel.is-l{transform:translateX(-6%) scaleX(.26);clip-path:polygon(0 0,100% 0,34% 60%,82% 100%,0 100%)}
-.dl-curtain:is(.is-opening,.is-fading) .dl-cpanel.is-r{transform:translateX(6%) scaleX(.26);clip-path:polygon(0 0,100% 0,100% 100%,18% 100%,66% 60%)}
-.dl-curtain.is-opening .dl-cpanel.is-l{animation:dlOpenL 4.4s cubic-bezier(.45,.05,.2,1) both}
-.dl-curtain.is-opening .dl-cpanel.is-r{animation:dlOpenR 4.4s cubic-bezier(.45,.05,.2,1) both}
-@keyframes dlOpenL{0%{transform:none;clip-path:polygon(0 0,100% 0,100% 60%,100% 100%,0 100%)}14%{transform:translateX(1.2%) skewX(-1deg);clip-path:polygon(0 0,100% 0,100% 60%,100% 100%,0 100%)}60%{transform:translateX(-4%) scaleX(.48);clip-path:polygon(0 0,100% 0,64% 60%,94% 100%,0 100%)}100%{transform:translateX(-6%) scaleX(.26);clip-path:polygon(0 0,100% 0,34% 60%,82% 100%,0 100%)}}
-@keyframes dlOpenR{0%{transform:none;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,0 60%)}14%{transform:translateX(-1.2%) skewX(1deg);clip-path:polygon(0 0,100% 0,100% 100%,0 100%,0 60%)}60%{transform:translateX(4%) scaleX(.48);clip-path:polygon(0 0,100% 0,100% 100%,6% 100%,36% 60%)}100%{transform:translateX(6%) scaleX(.26);clip-path:polygon(0 0,100% 0,100% 100%,18% 100%,66% 60%)}}
-.dl-tie{position:absolute;top:58%;width:56px;height:20px;border-radius:999px;background:linear-gradient(180deg,#F3CB7A,#A8752A);box-shadow:0 6px 14px rgba(0,0,0,.5);opacity:0;transform:scale(.6)}
-.dl-tie.is-l{left:4px}.dl-tie.is-r{right:4px}
-.dl-curtain:is(.is-opening,.is-fading) .dl-tie{opacity:1;transform:none;transition:opacity .9s ease 3.7s,transform .9s cubic-bezier(.3,1.5,.5,1) 3.7s}
-.dl-pelmet{position:absolute;left:0;right:0;top:0;height:62px;z-index:2;background:linear-gradient(180deg,color-mix(in srgb,var(--dark) 55%,#000),var(--dark2) 75%,var(--dark))}
+.dl-curtain.is-closed .dl-cpanel{animation:dlSway 5s ease-in-out infinite}
+@keyframes dlSway{50%{transform:skewX(.6deg)}}
+.dl-curtain:not(.is-closed) .dl-cpanel{transform:translateX(-6%) scaleX(.26);clip-path:polygon(0 0,100% 0,34% 60%,82% 100%,0 100%)}
+.dl-curtain.is-opening .dl-cpanel{will-change:transform;animation:dlOpen 4.4s cubic-bezier(.45,.05,.2,1) both}
+.dl-curtain.is-opening .dl-cpanel::before{animation:dlSheen 3.8s ease both}
+@keyframes dlOpen{0%,14%{clip-path:polygon(0 0,100% 0,100% 60%,100% 100%,0 100%)}0%{transform:none}14%{transform:translateX(1.2%) skewX(-1deg)}60%{transform:translateX(-4%) scaleX(.48);clip-path:polygon(0 0,100% 0,64% 60%,94% 100%,0 100%)}100%{transform:translateX(-6%) scaleX(.26);clip-path:polygon(0 0,100% 0,34% 60%,82% 100%,0 100%)}}
+@keyframes dlSheen{to{background-position:0 0}}
+.dl-tie{position:absolute;top:58%;left:4px;width:56px;height:20px;border-radius:999px;background:linear-gradient(180deg,#F3CB7A,#A8752A);box-shadow:0 6px 14px rgba(0,0,0,.5);opacity:0;transform:scale(.6)}
+.dl-tie.is-r{left:auto;right:4px}
+.dl-curtain:not(.is-closed) .dl-tie{opacity:1;transform:none;transition:opacity .9s ease 3.7s,transform .9s cubic-bezier(.3,1.5,.5,1) 3.7s}
+.dl-pelmet{position:absolute;inset:0 0 auto;height:62px;z-index:2;background:linear-gradient(180deg,color-mix(in srgb,var(--dark) 55%,#000),var(--dark2) 75%,var(--dark))}
 .dl-pelmet::after{content:"";position:absolute;left:0;right:0;bottom:-4px;height:8px;background:repeating-linear-gradient(90deg,#F1C676 0 4px,#A8752A 4px 8px)}
-.dl-pelmet i{position:absolute;left:0;right:0;top:62px;height:44px;background:radial-gradient(ellipse 70px 44px at 70px 0,var(--dark2) 0 70%,color-mix(in srgb,var(--dark) 70%,#000) 97%,transparent 100%) 0 0/140px 44px repeat-x;filter:drop-shadow(0 10px 14px rgba(0,0,0,.5))}
-.dl-cue{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:16px;padding:clamp(150px,30%,300px) 16px 0;border:0;background:transparent;cursor:pointer;font-family:inherit}
+.dl-pelmet i{--w:70px;--h:44px;position:absolute;left:0;right:0;top:100%;height:var(--h);background:radial-gradient(ellipse var(--w) var(--h) at var(--w) 0,var(--dark2) 0 70%,color-mix(in srgb,var(--dark) 70%,#000) 97%,transparent 100%) 0 0/calc(var(--w) * 2) var(--h) repeat-x}
+.dl-cue{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;gap:16px;padding:clamp(150px,30%,300px) 16px 0;border:0;background:transparent;cursor:pointer;font-family:inherit}
 .dl-cue:disabled{cursor:default}
 .dl-seal{display:grid;place-items:center;width:104px;height:104px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#F6D48C,#B07A2C 70%);box-shadow:0 18px 40px rgba(0,0,0,.6),inset 0 2px 0 rgba(255,255,255,.5);font-family:var(--serif);font-size:21px;font-weight:600;color:#3A0A14;transition:transform 1.1s cubic-bezier(.3,.1,.2,1),opacity 1.1s ease}
 .dl-cue-text{padding:10px 20px;border-radius:999px;background:rgba(18,4,10,.7);color:#fff;font-size:15px;font-weight:700;transition:opacity .8s ease}
 .dl-curtain:not(.is-closed) .dl-seal{transform:scale(1.4);opacity:0}
 .dl-curtain:not(.is-closed) .dl-cue-text{opacity:0}
 @container (max-width:640px){
-  .dl-pelmet{height:44px}.dl-pelmet i{top:44px;height:32px;background-size:100px 32px;background-image:radial-gradient(ellipse 50px 32px at 50px 0,var(--dark2) 0 70%,color-mix(in srgb,var(--dark) 70%,#000) 97%,transparent 100%)}
+  .dl-pelmet{height:44px}.dl-pelmet i{--w:50px;--h:32px}
   .dl-cue{padding-top:min(38svh,40%)}
   .dl-seal{width:88px;height:88px;font-size:18px}
 }
 @media (prefers-reduced-motion:reduce){
-  .dl-hero,.dl-curtain,.dl-tie,.dl-seal,.dl-cue-text{transition:none!important}
-  .dl-cpanel,.dl-cpanel::before,.dl-opening .dl-hero-copy>*,.dl-opening .dl-hero-reels>*{animation:none!important}
+  .dl-opening::after,.dl-hero,.dl-curtain,.dl-tie,.dl-seal,.dl-cue-text{transition:none!important}
+  .dl-cpanel,.dl-cpanel::before,.dl-opening :is(.dl-hero-copy,.dl-hero-reels)>*{animation:none!important}
 }

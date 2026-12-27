@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type FormEvent } from "react";
 import { submitDealerApplication, trackDealerApplication } from "@/lib/actions";
 import { useModels, useSiteContent } from "@/components/site-content";
 import { SEND_FAILED, sendWithTurnstile, Turnstile } from "@/components/turnstile";
@@ -27,16 +27,6 @@ const Paused = createContext(false);
 
 // Which video has its sound on: one at a time, so two soundtracks never play together.
 const Sound = createContext<{ active: string | null; set: (src: string | null) => void }>({ active: null, set: () => {} });
-
-const CURTAIN_KEY = "mriga-dealers-curtain";
-const noSubscribe = () => () => {};
-function readCurtainSeen() {
-  try {
-    return window.sessionStorage.getItem(CURTAIN_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
 
 function usePrefersReducedMotion() {
   const [reduced, setReduced] = useState(false);
@@ -99,14 +89,15 @@ function Reel({ video, className = "", hold = false, videoRef }: { video: Dealer
   );
 }
 
-// Velvet curtains over the hero on the first visit of a session. A tap draws them back to the
-// sides, ties them, and fades them away; with Reduce Motion they simply open. The page below the
-// hero stays usable while they are closed.
+// Velvet curtains over the hero every time the page loads. A tap draws them back to the sides,
+// ties them, and fades them away; with Reduce Motion they simply open. The page below the hero
+// stays usable while they are closed. The right panel is the left one inside a mirrored layer, so
+// both share one set of keyframes.
 function Curtain({ state, onOpen }: { state: "closed" | "opening" | "fading"; onOpen: () => void }) {
   return (
     <div className={`dl-curtain is-${state}`}>
-      <div className="dl-cpanel is-l" aria-hidden="true" />
-      <div className="dl-cpanel is-r" aria-hidden="true" />
+      <div className="dl-cpanel" aria-hidden="true" />
+      <div className="dl-cmirror" aria-hidden="true"><div className="dl-cpanel" /></div>
       <span className="dl-tie is-l" aria-hidden="true" />
       <span className="dl-tie is-r" aria-hidden="true" />
       <div className="dl-pelmet" aria-hidden="true"><i /></div>
@@ -166,12 +157,8 @@ export function DealersPage() {
   const sound = soundSrc === DEALER_VIDEOS.ourStory.src;
 
   // Curtain: closed → opening (draw back) → fading → gone. Hero videos wait until it has opened.
-  // A visitor who already opened it this session never sees it again.
-  const seen = useSyncExternalStore(noSubscribe, readCurtainSeen, () => false);
-  const [curtainState, setCurtain] = useState<"closed" | "opening" | "fading" | "gone">("closed");
-  const [opened, setHeroReady] = useState(false);
-  const curtain = curtainState === "closed" && seen ? "gone" : curtainState;
-  const heroReady = opened || (curtainState === "closed" && seen);
+  const [curtain, setCurtain] = useState<"closed" | "opening" | "fading" | "gone">("closed");
+  const [heroReady, setHeroReady] = useState(false);
   const timers = useRef<number[]>([]);
 
   useEffect(() => {
@@ -180,7 +167,6 @@ export function DealersPage() {
   }, []);
 
   function openCurtain() {
-    try { window.sessionStorage.setItem(CURTAIN_KEY, "1"); } catch {}
     if (reduced) {
       setCurtain("gone");
       setHeroReady(true);
