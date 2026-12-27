@@ -46,9 +46,9 @@ export const dealerSchema = z.object({
 
 export const passwordSchema = z
   .string()
-  .min(10, "Your passkey must be at least 10 characters and include a letter and a number.")
-  .max(128, "That passkey is too long.")
-  .refine((value) => /[A-Za-z]/.test(value) && /\d/.test(value), "Your passkey must be at least 10 characters and include a letter and a number.");
+  .min(10, "Your password must be at least 10 characters and include a letter and a number.")
+  .max(128, "That password is too long.")
+  .refine((value) => /[A-Za-z]/.test(value) && /\d/.test(value), "Your password must be at least 10 characters and include a letter and a number.");
 
 const accountId = z.string().trim().max(120).refine((value) => {
   if (value.includes("@")) return z.string().email().safeParse(value).success;

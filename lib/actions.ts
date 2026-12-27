@@ -162,7 +162,7 @@ export async function signIn(form: FormData) {
   // Per-account lock as well as per-IP, so a botnet cannot spread guesses across addresses.
   const accountKey = `acct:${desk}:${who.email || who.phone}`;
   try {
-    if (!(await hit(accountKey, desk === "admin" ? 5 : 10, desk === "admin" ? HOUR : 15 * MINUTE))) {
+    if (!(await hit(accountKey, desk === "admin" ? 8 : 10, 15 * MINUTE))) {
       return { ok: false as const, error: TOO_MANY };
     }
     const user = await findByIdentity(who);
@@ -228,12 +228,10 @@ async function createAccount(form: FormData, role: "MEMBER" | "RETAILER") {
   }
 }
 
+// Customers only. Retailer logins are created by the desk for approved dealer enquiries
+// (lib/admin-actions.ts), so there is deliberately no public retailer sign-up.
 export async function signUp(form: FormData) {
   return createAccount(form, "MEMBER");
-}
-
-export async function signUpRetailer(form: FormData) {
-  return createAccount(form, "RETAILER");
 }
 
 export async function signOut() {

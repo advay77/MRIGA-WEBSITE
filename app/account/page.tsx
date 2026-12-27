@@ -42,7 +42,7 @@ export default async function Page() {
   const [user, rides, enquiries] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
-      select: { name: true, email: true, phone: true, role: true, createdAt: true, lastLoginAt: true, passwordHash: true, googleId: true, city: true, preferredModel: true, updatesOptIn: true },
+      select: { name: true, email: true, phone: true, role: true, createdAt: true, lastLoginAt: true, passwordHash: true, city: true, preferredModel: true, updatesOptIn: true },
     }),
     prisma.testRide.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, model: true, city: true, date: true, status: true, createdAt: true } }),
     prisma.dealerApplication.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, reference: true, model: true, location: true, status: true, createdAt: true } }),
@@ -77,7 +77,7 @@ export default async function Page() {
                 <dt>Mobile</dt><dd>{user.phone || "—"}</dd>
                 <dt>City</dt><dd>{user.city || "—"}</dd>
                 <dt>Likes</dt><dd>{user.preferredModel || "Not decided"}</dd>
-                <dt>Sign-in</dt><dd>{user.passwordHash ? "Password" : ""}{user.passwordHash && user.googleId ? " and " : ""}{user.googleId ? "Google" : ""}</dd>
+                <dt>Sign-in</dt><dd>{user.passwordHash ? "Password" : "No password yet. Ask us on WhatsApp for one."}</dd>
                 <dt>Last sign-in</dt><dd>{user.lastLoginAt ? when(user.lastLoginAt) : "—"}</dd>
               </dl>
               <div className="cta-row">

@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useId, useState, type ChangeEvent } from "react";
+import { useActionState, useEffect, useId, useState, type ChangeEvent } from "react";
 import { useFormStatus } from "react-dom";
-import { commitMedia } from "@/lib/admin-actions";
+import { commitMedia, issueLogin, type IssuedLogin } from "@/lib/admin-actions";
 
 // Disables itself and shows a busy label while its form's server action runs,
 // so a slow upload or save cannot be submitted twice.
@@ -152,5 +152,35 @@ export function ConfirmSubmit({ children, pending, className, message, formActio
     >
       {status.pending ? pending : children}
     </button>
+  );
+}
+
+// "Reset password" on an account, or "Create retailer login" on an approved dealer enquiry.
+// The new temporary password comes back in the action's answer and is shown here once; it is
+// never put in a URL or stored anywhere readable.
+export function IssueLogin({ id, mode, label, confirm }: { id: string; mode: "reset" | "retailer"; label: string; confirm: string }) {
+  const [state, action, pending] = useActionState<IssuedLogin | null, FormData>(issueLogin, null);
+  const [copied, setCopied] = useState(false);
+  if (state?.ok) {
+    return (
+      <div className="issued" role="status">
+        <p>Login <b>{state.login}</b></p>
+        <p>Password <code>{state.password}</code>{" "}
+          <button type="button" className="ulink" onClick={() => navigator.clipboard?.writeText(state.password).then(() => setCopied(true), () => undefined)}>{copied ? "Copied" : "Copy"}</button>
+        </p>
+        <small>{state.note} Send it on WhatsApp now: it is not shown again.</small>
+      </div>
+    );
+  }
+  return (
+    <form action={action} onSubmit={(event) => { if (!window.confirm(confirm)) event.preventDefault(); }} className="issue-form">
+      <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="mode" value={mode} />
+      <button type="submit" className="btn btn-g btn-sm" disabled={pending} aria-busy={pending}>
+        {pending ? <span className="spinner" aria-hidden="true" /> : null}
+        {pending ? "Working…" : label}
+      </button>
+      {state && !state.ok ? <small className="err" role="alert">{state.error}</small> : null}
+    </form>
   );
 }

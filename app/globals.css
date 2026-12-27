@@ -1518,3 +1518,16 @@ a.ulink{display:inline-flex;align-items:center;gap:6px}
   .dl-opening::after,.dl-hero,.dl-curtain,.dl-tie,.dl-seal,.dl-cue-text{transition:none!important}
   .dl-cpanel,.dl-cpanel::before,.dl-opening :is(.dl-hero-copy,.dl-hero-reels)>*{animation:none!important}
 }
+
+/* Loading skeletons (account and admin) */
+.skel-page{display:grid;gap:18px;padding-top:48px;padding-bottom:64px}
+.skel{display:block;border-radius:14px;background:linear-gradient(90deg,var(--surface) 0%,color-mix(in srgb,var(--surface) 70%,var(--line)) 50%,var(--surface) 100%) 0 0/200% 100%;animation:skel 1.4s ease-in-out infinite}
+.skel-line{height:14px;width:40%}.skel-line.is-short{width:160px}
+.skel-title{height:44px;width:min(420px,80%)}
+.skel-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.skel-grid.is-four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.skel-card{height:260px}.skel-card.is-wide{height:360px}
+.skel-stat{height:96px}
+@keyframes skel{to{background-position:-200% 0}}
+@media (max-width:700px){.skel-grid,.skel-grid.is-four{grid-template-columns:1fr 1fr}.skel-card{height:180px}}
+@media (prefers-reduced-motion:reduce){.skel{animation:none}}

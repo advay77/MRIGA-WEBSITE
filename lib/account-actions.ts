@@ -49,7 +49,7 @@ export async function updateProfile(_previous: Result | null, form: FormData): P
   if (!user) redirect("/login?next=/account");
   const identityChanged = email !== user.email || phone !== user.phone;
   if (identityChanged) {
-    if (!user.passwordHash) return { ok: false, error: "This account signs in with Google, so its email and mobile can only be changed by our team." };
+    if (!user.passwordHash) return { ok: false, error: "This account has no password yet, so its email and mobile can only be changed by our team." };
     if (!(await verifyPassword(field(form, "current"), user.passwordHash))) return { ok: false, error: "To change your email or mobile, enter your current password correctly." };
   }
 
@@ -73,7 +73,7 @@ export async function changePassword(_previous: Result | null, form: FormData): 
   const next = String(form.get("next") || "");
   const confirm = String(form.get("confirm") || "");
   const user = await prisma.user.findUnique({ where: { id: session.user.id }, select: { passwordHash: true } });
-  if (!user?.passwordHash) return { ok: false, error: "This account signs in with Google, so it has no password to change." };
+  if (!user?.passwordHash) return { ok: false, error: "This account has no password yet. Ask us on WhatsApp and we will set one." };
   if (!(await verifyPassword(current, user.passwordHash))) return { ok: false, error: "Your current password is not correct." };
   const parsed = passwordSchema.safeParse(next);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message || "Choose a stronger password." };

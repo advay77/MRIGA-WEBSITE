@@ -77,7 +77,7 @@ export function PhotoGallery({ photos, id, kicker, title, sub, variant }: { phot
       >
         {photo ? (
           <figure>
-            <img src={photo.src} alt={photo.alt} />
+            <img src={photo.src} alt={photo.alt} loading="lazy" decoding="async" />
             <figcaption><span>{(open ?? 0) + 1} / {count}</span>{photo.alt}</figcaption>
           </figure>
         ) : null}

@@ -64,7 +64,7 @@ export function SpecStory({ model }: { model: ModelId }) {
               <img className="ss-bg" src={picture.src} alt="" aria-hidden="true" decoding="async" key={`bg-${picture.src}`} />
               <div className="ss-stage" key={picture.src} style={{ ["--ar" as string]: picture.ratio }}>
                 {/* eslint-disable-next-line @next/next/no-img-element -- dynamic /media route */}
-                <img src={picture.src} alt={picture.alt} decoding="async" />
+                <img src={picture.src} alt={picture.alt} loading="lazy" decoding="async" />
                 {groups.map((group, index) => {
                   const spot = picture.spots[group.title];
                   if (!spot) return null;

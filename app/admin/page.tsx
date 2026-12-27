@@ -14,7 +14,7 @@ import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/uploads";
 import { MAX_DIRECT_BYTES, MAX_DIRECT_LABEL, storageEnabled } from "@/lib/storage";
 import { whatsappLink } from "@/lib/whatsapp";
 import "./admin.css";
-import { ConfirmSubmit, PhotoPicker, SubmitButton } from "@/components/admin-controls";
+import { ConfirmSubmit, IssueLogin, PhotoPicker, SubmitButton } from "@/components/admin-controls";
 import { ModelsPanel } from "./models-panel";
 
 export const metadata: Metadata = { title: "MRIGA — Admin", robots: { index: false, follow: false } };
@@ -450,7 +450,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
             </div>
             <SearchBar section={section} q={q} placeholder="Name, email, or phone" extra={sortFilter} />
             <ExportLink kind={section === "customers" ? "customers" : "retailers"} q={q} total={accounts[0]} />
-            <AccountTable freshSince={dayAgo} rows={accounts[1]} empty={q ? "No accounts match that search." : people === "MEMBER" ? "No customer accounts yet." : "No retailer accounts yet. They sign up on the login page."} />
+            <AccountTable freshSince={dayAgo} rows={accounts[1]} empty={q ? "No accounts match that search." : people === "MEMBER" ? "No customer accounts yet." : "No retailer accounts yet. Create one from an approved enquiry in Dealer enquiries."} />
             <Pager section={section} q={q} page={page} total={accounts[0]} extra={sortFilter} />
             <h3 className="desk-sub">Time and clicks · last 30 days</h3>
             <ActivityTable rows={activity} role={people} />
@@ -509,7 +509,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
                         <td data-label="Location">{item.location}</td>
                         <td data-label="Model">{item.model}</td>
                         <td data-label="Account">{item.user ? <>{item.user.name}<br /><small>{ROLE_LABEL[item.user.role] ?? item.user.role}</small></> : "Guest"}</td>
-                        <td data-label="Follow-up"><LeadForm kind="dealer" id={item.id} status={item.status} note={item.adminNote} statusAt={item.statusAt} back={listUrl} saved={params.updated === item.id} /></td>
+                        <td data-label="Follow-up">
+                          <LeadForm kind="dealer" id={item.id} status={item.status} note={item.adminNote} statusAt={item.statusAt} back={listUrl} saved={params.updated === item.id} />
+                          {item.status === "APPROVED" && item.user?.role !== "RETAILER" ? <IssueLogin id={item.id} mode="retailer" label="Create retailer login" confirm={`Create a retailer login for ${item.name} on ${item.phone}?`} /> : null}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -762,7 +765,7 @@ function AccountTable({ rows, empty, freshSince }: { freshSince: Date; rows: { i
   return (
     <div className="desk-table">
       <table className="admin-table cards">
-        <thead><tr><th>Joined</th><th>Name</th><th>Email</th><th>Phone</th><th>Last login</th><th>Logins</th></tr></thead>
+        <thead><tr><th>Joined</th><th>Name</th><th>Email</th><th>Phone</th><th>Last login</th><th>Logins</th><th>Password</th></tr></thead>
         <tbody>
           {rows.map((row) => (
             <tr key={row.id}>
@@ -772,6 +775,7 @@ function AccountTable({ rows, empty, freshSince }: { freshSince: Date; rows: { i
               <td data-label="Phone">{row.phone || "—"}</td>
               <td data-label="Last login">{row.lastLoginAt ? <Ago date={row.lastLoginAt} /> : "Never"}</td>
               <td data-label="Logins">{row._count.logins}</td>
+              <td data-label="Password"><IssueLogin id={row.id} mode="reset" label="Reset password" confirm={`Give ${row.name} a new temporary password? Their current password stops working and they are signed out everywhere.`} /></td>
             </tr>
           ))}
         </tbody>

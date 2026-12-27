@@ -274,3 +274,10 @@
 .acc-row legend{padding:0 6px;font-weight:600;color:var(--ink);font-size:14px}
 .acc-row .wide{grid-column:1 / -1}
 @media (max-width:860px){.acc-rows,.acc-row{grid-template-columns:1fr}}
+/* Reset password / Create retailer login */
+.issue-form{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
+.issue-form .err{color:#B42318;font-size:12px;flex-basis:100%}
+.issued{margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-size:13px;display:grid;gap:4px;max-width:280px}
+.issued p{margin:0}
+.issued code{font-size:15px;font-weight:700;letter-spacing:.04em;user-select:all}
+.issued small{color:var(--muted)}

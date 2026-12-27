@@ -30,7 +30,7 @@ function cookieOptions(maxAge: number) {
   };
 }
 
-// Never select passwordHash or googleId into a session: callers only need who and what role.
+// Never select passwordHash into a session: callers only need who and what role.
 const sessionUser = { id: true, name: true, email: true, phone: true, role: true } as const;
 
 // Customers and retailers stay signed in for 30 days, renewed while they keep visiting

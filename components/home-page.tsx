@@ -85,7 +85,7 @@ export function HomePage() {
                 }}
               />
               <div className="hero-video-fallback" hidden>
-                <img src="/mira/pink.png" alt="MIRA" />
+                <img src="/mira/pink.png" alt="MIRA" fetchPriority="high" />
               </div>
             </div>
           </div>
@@ -142,7 +142,7 @@ export function HomePage() {
                     </a>
                   </div>
                   <div className="prod has-photo prod-tall" style={{ background: rivaLook.wash }}>
-                    <img className="prod-photo" src={rivaLook.shots[0]} alt={`RIVA in ${rivaLook.name}`} />
+                    <img className="prod-photo" src={rivaLook.shots[0]} alt={`RIVA in ${rivaLook.name}`} loading="lazy" decoding="async" />
                     <svg viewBox="0 0 420 300" aria-hidden="true">
                       <path className="beam" d="M318 58 L420 34 L420 86 Z" fill="#E0602A" opacity=".25" />
                       <g className="spin"><circle cx="96" cy="236" r="44" fill="#0b0b0e" /><circle cx="96" cy="236" r="27" fill="#3a3a42" /><path d="M96 211v50M71 236h50M78 218l36 36M114 218l-36 36" stroke="#E0602A" strokeWidth="3" /></g>

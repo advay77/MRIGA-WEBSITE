@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server";
 import { SESSION_COOKIE } from "@/lib/session-cookie";
 
 // Files that must never be served, even if one is dropped into the project by mistake.
-const PROBE = /^\/(?:\.env(?:\.|$|\/)|.env$|\.git(?:\/|$)|prisma(?:\/|$)|node_modules(?:\/|$)|package-lock\.json$)/i;
+const PROBE = /^\/(?:\.env(?:\.|$|\/)|\.env$|\.git(?:\/|$)|prisma(?:\/|$)|node_modules(?:\/|$)|package-lock\.json$)/i;
 
 function hidden() {
   return new NextResponse("Not found", { status: 404, headers: { "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" } });

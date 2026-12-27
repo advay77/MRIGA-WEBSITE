@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { signIn, signOut, signUp, signUpRetailer } from "@/lib/actions";
+import { signIn, signOut, signUp } from "@/lib/actions";
 import { announceAuthChange } from "@/components/account-chip";
 import { useSiteContent } from "@/components/site-content";
 import { SEND_FAILED, sendWithTurnstile, Turnstile } from "@/components/turnstile";
@@ -18,11 +18,12 @@ function rangeFrom(detail: string) {
   return detail.match(/(\d+\s*[–-]\s*\d+|\d+)\s*km/i)?.[1]?.replace(/\s/g, "") ?? "70–80";
 }
 
-export function LoginPanel({ user, nextPath, startTab, notice = "", audience = "user", google = false }: { user: LoungeUser | null; nextPath: string; startTab: "in" | "up"; notice?: string; audience?: "user" | "retailer"; google?: boolean }) {
+export function LoginPanel({ user, nextPath, startTab, notice = "", audience = "user" }: { user: LoungeUser | null; nextPath: string; startTab: "in" | "up"; notice?: string; audience?: "user" | "retailer" }) {
   const router = useRouter();
   const content = useSiteContent();
   const retailer = audience === "retailer";
-  const [tab, setTab] = useState<"in" | "up">(startTab);
+  // Retailer logins are made by the desk for approved dealers, so that side only signs in.
+  const [tab, setTab] = useState<"in" | "up">(retailer ? "in" : startTab);
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(Boolean(user));
@@ -45,7 +46,7 @@ export function LoginPanel({ user, nextPath, startTab, notice = "", audience = "
     setBusy(true);
     setErr("");
     setInfo("");
-    const send = up ? (retailer ? signUpRetailer : signUp) : signIn;
+    const send = up ? signUp : signIn;
     const result = await sendWithTurnstile(form, (data) => data.set("desk", retailer ? "retailer" : "member"), send, () => setCheck((value) => value + 1));
     setBusy(false);
     if (!result?.ok) {
@@ -67,10 +68,10 @@ export function LoginPanel({ user, nextPath, startTab, notice = "", audience = "
     router.refresh();
   }
 
-  const title = up ? (retailer ? "Create a retailer account" : "Create your account") : "Welcome back";
+  const title = up ? "Create your account" : "Welcome back";
   const subtitle = up
-    ? (retailer ? "For showroom partners. Separate from a customer account." : "Book test rides and follow them in one place.")
-    : (retailer ? "Sign in to your retailer account." : "Sign in to see your test-ride bookings and account details.");
+    ? "Book test rides and follow them in one place."
+    : (retailer ? "Sign in with the login MRIGA sent you after approving your dealer application." : "Sign in to see your test-ride bookings and account details.");
 
   return (
     <main className="page">
@@ -127,11 +128,15 @@ export function LoginPanel({ user, nextPath, startTab, notice = "", audience = "
                 </div>
               ) : (
                 <>
-                  <div className={up ? "atabs right" : "atabs"} role="group" aria-label="Account mode">
-                    <span className="pillbg" aria-hidden="true" />
-                    <button type="button" className={up ? undefined : "on"} onClick={() => reset("in")} aria-pressed={!up}>Sign In</button>
-                    <button type="button" className={up ? "on" : undefined} onClick={() => reset("up")} aria-pressed={up}>Create Account</button>
-                  </div>
+                  {retailer ? (
+                    <p className="desc">New dealer? <Link className="ulink" href="/dealers#apply">Apply on the Dealers page</Link>. Your retailer login is sent once you are approved.</p>
+                  ) : (
+                    <div className={up ? "atabs right" : "atabs"} role="group" aria-label="Account mode">
+                      <span className="pillbg" aria-hidden="true" />
+                      <button type="button" className={up ? undefined : "on"} onClick={() => reset("in")} aria-pressed={!up}>Sign In</button>
+                      <button type="button" className={up ? "on" : undefined} onClick={() => reset("up")} aria-pressed={up}>Create Account</button>
+                    </div>
+                  )}
                   <div style={{ marginTop: 32 }}>
                     <div className="kicker plain">{up ? "New account" : "Sign in"}</div>
                     <h2>{title}</h2>
@@ -189,17 +194,6 @@ export function LoginPanel({ user, nextPath, startTab, notice = "", audience = "
                       <svg className="arr" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
                     </button>
                   </form>
-                  {!retailer && google ? (
-                    <>
-                      <div className="or" style={{ marginTop: 24 }}>Or continue with</div>
-                      <div className="alt">
-                        <a className="btn btn-g" href={`/api/auth/google?next=${encodeURIComponent(nextPath)}`}>
-                          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z" fill="#4285F4" /><path d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z" fill="#34A853" /><path d="M6.4 14c-.2-.6-.3-1.3-.3-2s.1-1.4.3-2V7.4H3.1A10 10 0 0 0 2 12c0 1.6.4 3.1 1.1 4.6z" fill="#FBBC05" /><path d="M12 5.9c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.4L6.4 10c.8-2.4 3-4.1 5.6-4.1z" fill="#EA4335" /></svg>
-                          Google
-                        </a>
-                      </div>
-                    </>
-                  ) : null}
                 </>
               )}
             </div>

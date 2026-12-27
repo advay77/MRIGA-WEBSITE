@@ -5,9 +5,12 @@ import { redirect } from "next/navigation";
 import { clearSession, getSession } from "@/lib/auth";
 import { SITE_CONTENT_TAG } from "@/lib/content";
 import { prisma } from "@/lib/db";
-import { hit, sameOrigin } from "@/lib/guards";
+import { clearLimit, hit, sameOrigin } from "@/lib/guards";
 import { ACCESSORY_ICON_IDS, ACCESSORY_ROWS, accessoryKey, accessoryListSchema } from "@/lib/accessories";
+import { randomInt } from "crypto";
+import { Prisma } from "@prisma/client";
 import { hashPassword, verifyPassword } from "@/lib/password";
+import { normalizePhone } from "@/lib/validators";
 import { CONTENT_FIELDS, CONTENT_GROUPS, mediaSlot } from "@/lib/site-copy";
 import { isStatus, NOTE_MAX, type LeadKind } from "@/lib/leads";
 import { MAX_UPLOAD_BYTES, readUpload, safeFileName } from "@/lib/uploads";
@@ -262,6 +265,76 @@ export async function changeAdminPassword(form: FormData) {
     prisma.session.deleteMany({ where: { userId: session.user.id, id: { not: session.id } } }),
   ]);
   redirect(`/admin?section=settings&saved=pw-ok&n=${others.count}#password`);
+}
+
+export type IssuedLogin = { ok: true; password: string; login: string; note: string } | { ok: false; error: string };
+
+// No look-alike characters (0/O, 1/l/I), so it can be read out over the phone or WhatsApp.
+const TEMP_ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+function temporaryPassword() {
+  for (;;) {
+    const value = Array.from({ length: 12 }, () => TEMP_ALPHABET[randomInt(TEMP_ALPHABET.length)]).join("");
+    if (/[A-Za-z]/.test(value) && /\d/.test(value)) return value;
+  }
+}
+
+// Lets a person who is locked out by too many tries sign in with the new password at once.
+async function clearSignInLimits(user: { email: string | null; phone: string | null }) {
+  const ids = [user.email, user.phone].filter((value): value is string => Boolean(value));
+  await Promise.all(ids.flatMap((id) => ["member", "retailer"].map((desk) => clearLimit(`acct:${desk}:${id}`))));
+}
+
+// Gives a customer or retailer a new temporary password, shown to the desk once, and signs
+// them out everywhere. This is how "Forgot password?" is answered: the desk sends it on
+// WhatsApp and the person changes it on My account. Never touches the desk's own account.
+async function resetPassword(userId: string): Promise<IssuedLogin> {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true, email: true, phone: true } });
+  if (!user || (user.role !== "MEMBER" && user.role !== "RETAILER")) return { ok: false, error: "That account was not found." };
+  const password = temporaryPassword();
+  await prisma.$transaction([
+    prisma.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(password) } }),
+    prisma.session.deleteMany({ where: { userId: user.id } }),
+  ]);
+  await clearSignInLimits(user);
+  return { ok: true, password, login: user.phone || user.email || "", note: "Old password and every signed-in device are now logged out." };
+}
+
+// Creates the retailer login for an approved dealer enquiry, on the number they applied with.
+// Retailer accounts are only made here, never by sign-up, so only approved dealers get one.
+async function createRetailerLogin(applicationId: string): Promise<IssuedLogin> {
+  const application = await prisma.dealerApplication.findUnique({ where: { id: applicationId }, select: { id: true, name: true, phone: true, status: true, userId: true } });
+  if (!application) return { ok: false, error: "That enquiry was not found." };
+  if (application.status !== "APPROVED") return { ok: false, error: "Mark the enquiry Approved first." };
+  const phone = normalizePhone(application.phone);
+  if (phone.length < 10 || phone.length > 15) return { ok: false, error: "The enquiry's phone number is not valid, so no login was made." };
+  const existing = await prisma.user.findUnique({ where: { phone }, select: { role: true } });
+  if (existing) {
+    return { ok: false, error: existing.role === "RETAILER" ? "This number already has a retailer login. Use Reset password in Retailers." : "This number already has a customer account, so a retailer login cannot use it." };
+  }
+  const password = temporaryPassword();
+  try {
+    const user = await prisma.user.create({ data: { name: application.name, phone, passwordHash: await hashPassword(password), role: "RETAILER" } });
+    await prisma.dealerApplication.update({ where: { id: application.id }, data: { userId: user.id } });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return { ok: false, error: "This number already has an account." };
+    throw error;
+  }
+  return { ok: true, password, login: phone, note: "They sign in on the Login page, Retailer side, then change the password on My account." };
+}
+
+export async function issueLogin(_previous: IssuedLogin | null, form: FormData): Promise<IssuedLogin> {
+  const session = await adminSession();
+  if (!session) redirect("/admin/login");
+  if (!(await hit(`desk-issue:${session.user.id}`, 30, 60 * 60 * 1000))) return { ok: false, error: "Too many in an hour. Try again later." };
+  const id = String(form.get("id") || "");
+  if (!id || id.length > 64) return { ok: false, error: "Nothing was selected." };
+  try {
+    return form.get("mode") === "retailer" ? await createRetailerLogin(id) : await resetPassword(id);
+  } catch {
+    console.error("issue login failed");
+    return { ok: false, error: "Could not save. Try again." };
+  }
 }
 
 // Signs the desk out on every other browser, keeping this one.

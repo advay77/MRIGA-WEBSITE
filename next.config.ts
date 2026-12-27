@@ -37,7 +37,7 @@ const securityHeaders = [
       "frame-src https://www.google.com https://maps.google.com https://challenges.cloudflare.com",
       "frame-ancestors 'none'",
       "base-uri 'self'",
-      "form-action 'self' https://accounts.google.com",
+      "form-action 'self'",
       "object-src 'none'",
       ...(production ? ["upgrade-insecure-requests"] : []),
     ].join("; "),
