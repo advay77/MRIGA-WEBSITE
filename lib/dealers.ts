@@ -106,4 +106,10 @@ export const TRACK_STEPS = [
 
 export const TRACK_REACHED: Record<string, number> = { NEW: 0, CONTACTED: 1, APPROVED: 2, REJECTED: -1 };
 
-export const STORY = "On a trip from Hong Kong into China, the roads were full of electric scooters. India faces big pollution problems, and not everyone can afford an EV. So the idea was simple: launch EV scooters in India. That is how MRIGA started.";
+// "How MRIGA started", told in order next to the founder's video.
+export const STORY_STEPS = [
+  { title: "The trip", text: "On a trip from Hong Kong into China, the roads were full of electric scooters." },
+  { title: "The problem", text: "India faces big pollution problems, and not everyone can afford an EV." },
+  { title: "The idea", text: "Launch EV scooters in India." },
+  { title: "MRIGA", text: "That is how MRIGA started, in New Delhi." },
+];

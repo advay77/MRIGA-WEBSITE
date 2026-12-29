@@ -8,7 +8,7 @@ import { SEND_FAILED, sendWithTurnstile, Turnstile } from "@/components/turnstil
 import { WhatsAppButton } from "@/components/whatsapp-button";
 import { statusInfo } from "@/lib/leads";
 import {
-  APPLY_PHOTOS, DEALER_VIDEOS, HERO_REELS, JOURNEY, MORE_VIDEOS, OWNER_VIDEOS, RANGE, SHOWROOM_PHOTOS, STORY, TRACK_REACHED, TRACK_STEPS, WALL_PHOTOS,
+  APPLY_PHOTOS, DEALER_VIDEOS, HERO_REELS, JOURNEY, MORE_VIDEOS, OWNER_VIDEOS, RANGE, SHOWROOM_PHOTOS, STORY_STEPS, TRACK_REACHED, TRACK_STEPS, WALL_PHOTOS,
   type DealerVideo, type RangeItem,
 } from "@/lib/dealers";
 
@@ -318,17 +318,28 @@ export function DealersPage() {
               </ul>
             </div>
             <div className="dl-story">
-              <div className="dl-story-copy">
+              <div className="dl-story-head">
                 <h3 className="dl-h3">How MRIGA started.</h3>
-                <p className="dl-p is-large">{STORY}</p>
-                <button type="button" className="btn dl-btn-p" aria-pressed={sound} onClick={toggleSound}>{sound ? "Mute" : "Play with sound"}</button>
-                <div className="dl-founders">
-                  <p className="dl-founders-h">The people you will deal with</p>
-                  <figure><Photo slot="founder-ashish" label={content.founder2} className="dl-founder" /><figcaption><b>{content.founder2}</b>Founder</figcaption></figure>
-                  <figure><Photo slot="founder-jiten" label={content.founder3} className="dl-founder" /><figcaption><b>{content.founder3}</b>Founder</figcaption></figure>
+                <button type="button" className="btn dl-btn-p" aria-pressed={sound} onClick={toggleSound}>{sound ? "Mute the story" : "Play the story with sound"}</button>
+              </div>
+              <div className="dl-story-body">
+                <Reel video={DEALER_VIDEOS.ourStory} videoRef={(el) => { story.current = el; }} className="dl-story-reel" />
+                <div className="dl-story-copy">
+                  <ol className="dl-tale">
+                    {STORY_STEPS.map((step, index) => (
+                      <li key={step.title}>
+                        <span className="dl-tale-n" aria-hidden="true">{index + 1}</span>
+                        <div><b>{step.title}</b><p>{step.text}</p></div>
+                      </li>
+                    ))}
+                  </ol>
+                  <div className="dl-founders">
+                    <p className="dl-founders-h">The people you will deal with</p>
+                    <figure><Photo slot="founder-ashish" label={content.founder2} className="dl-founder" /><figcaption><b>{content.founder2}</b>Founder</figcaption></figure>
+                    <figure><Photo slot="founder-jiten" label={content.founder3} className="dl-founder" /><figcaption><b>{content.founder3}</b>Founder</figcaption></figure>
+                  </div>
                 </div>
               </div>
-              <Reel video={DEALER_VIDEOS.ourStory} videoRef={(el) => { story.current = el; }} className="dl-story-reel" />
             </div>
           </section>
 
