@@ -12,6 +12,16 @@ export const metadata: Metadata = { title: "MRIGA — My account", robots: { ind
 export const dynamic = "force-dynamic";
 
 // What a customer sees for each follow-up status the desk sets (lib/leads.ts).
+const RIDE_STEPS = [
+  { label: "Requested", note: "We have your booking" },
+  { label: "In touch", note: "We call you to fix a time" },
+  { label: "Ride done", note: "At the Rohini showroom" },
+];
+const RIDE_REACHED: Record<string, number> = { NEW: 0, CONTACTED: 1, COMPLETED: 2 };
+
+// The sections in the side menu. Each is its own link (?tab=), so it works without script.
+type Tab = "overview" | "rides" | "orders" | "enquiries" | "profile" | "password";
+
 const RIDE_STATUS: Record<string, { label: string; tone: string; note: string }> = {
   NEW: { label: "Requested", tone: "new", note: "We will call you to fix a time." },
   CONTACTED: { label: "In touch", tone: "wait", note: "Our team has contacted you." },
@@ -33,11 +43,30 @@ function day(date: Date) {
   return date.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "long", year: "numeric" });
 }
 
-export default async function Page() {
+function Tracker({ status }: { status: string }) {
+  const reached = RIDE_REACHED[status];
+  if (reached === undefined) return null;
+  return (
+    <ol className="acct-steps" aria-label="Test ride progress">
+      {RIDE_STEPS.map((step, index) => (
+        <li key={step.label} className={index <= reached ? "done" : undefined} aria-current={index === reached ? "step" : undefined}>
+          <i aria-hidden="true" />
+          <b>{step.label}</b>
+          <span>{step.note}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+const ORDERS_EMPTY = "No orders yet. MRIGA scooters are sold at the Rohini showroom. Your scooter shows here after you buy one.";
+
+export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const session = await requireSessionLookup();
   if (!session) redirect("/login?next=/account");
   if (session.user.role === "ADMIN") redirect("/admin");
   const userId = session.user.id;
+  const asked = (await searchParams).tab;
 
   const [user, rides, enquiries] = await Promise.all([
     prisma.user.findUnique({
@@ -50,113 +79,176 @@ export default async function Page() {
   if (!user) redirect("/login");
   const retailer = user.role === "RETAILER";
   const first = user.name.split(/\s+/)[0];
+  const showEnquiries = retailer || enquiries.length > 0;
+  const hasPassword = Boolean(user.passwordHash);
+
+  const menu: { id: Tab; label: string; count?: number }[] = [
+    { id: "overview", label: "Overview" },
+    { id: "rides", label: "Test rides", count: rides.length },
+    { id: "orders", label: "Orders" },
+    ...(showEnquiries ? [{ id: "enquiries" as const, label: "Dealer enquiries", count: enquiries.length }] : []),
+    { id: "profile", label: "Profile" },
+    ...(hasPassword ? [{ id: "password" as const, label: "Password" }] : []),
+  ];
+  const tab: Tab = menu.some((item) => item.id === asked) ? (asked as Tab) : "overview";
+  const latest = rides[0];
+
+  const rideList = (
+    <ul className="acct-list">
+      {rides.map((ride) => {
+        const status = RIDE_STATUS[ride.status] ?? RIDE_STATUS.NEW;
+        return (
+          <li key={ride.id}>
+            <div>
+              <b>{ride.model}</b> · {ride.city}
+              <small>{ride.date ? `Preferred ${ride.date} · ` : ""}booked {when(ride.createdAt)}</small>
+              <small>{status.note}</small>
+            </div>
+            <span className={`acct-pill ${status.tone}`}>{status.label}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
 
   return (
     <SiteFrame>
       <main className="page acct">
-        <section className="phead">
-          <div className="wrap">
-            <span className="eyebrow"><span className="dot" />{retailer ? "Retailer account" : "My account"}</span>
-            <h1 className="h1 mixed">Hello, {first}.</h1>
-            <p className="lead">Your details and bookings in one place.</p>
-          </div>
-        </section>
-
         <section className="sec acct-sec">
-          <div className="wrap acct-grid">
-            <article className="card acct-card acct-profile">
+          <div className="wrap acct-dash">
+            <aside className="acct-side">
               <div className="acct-head">
                 <span className="acct-avatar lg" aria-hidden="true">{initials(user.name)}</span>
                 <div>
-                  <h2>{user.name}</h2>
-                  <p>{retailer ? "Retailer" : "Customer"} · member since {day(user.createdAt)}</p>
+                  <b>{user.name}</b>
+                  <p>{retailer ? "Retailer" : "Customer"} since {day(user.createdAt)}</p>
                 </div>
               </div>
-              <dl className="acct-dl">
-                <dt>Email</dt><dd>{user.email || "—"}</dd>
-                <dt>Mobile</dt><dd>{user.phone || "—"}</dd>
-                <dt>City</dt><dd>{user.city || "—"}</dd>
-                <dt>Likes</dt><dd>{user.preferredModel || "Not decided"}</dd>
-                <dt>Sign-in</dt><dd>{user.passwordHash ? "Password" : "No password yet. Ask us on WhatsApp for one."}</dd>
-                <dt>Last sign-in</dt><dd>{user.lastLoginAt ? when(user.lastLoginAt) : "—"}</dd>
-              </dl>
-              <div className="cta-row">
+              <nav className="acct-nav" aria-label="My account">
+                {menu.map((item) => (
+                  <Link key={item.id} href={item.id === "overview" ? "/account" : `/account?tab=${item.id}`} scroll={false} className={tab === item.id ? "on" : undefined} aria-current={tab === item.id ? "page" : undefined}>
+                    {item.label}
+                    {item.count ? <em>{item.count}</em> : null}
+                  </Link>
+                ))}
+              </nav>
+              <div className="acct-side-acts">
                 <AccountWhatsApp name={user.name} />
                 <SignOutButton />
               </div>
-            </article>
+            </aside>
 
-            <article className="card acct-card">
-              <div className="acct-card-h">
-                <h2>Test rides</h2>
-                <a href="#book" className="btn btn-p btn-sm">Book a test ride</a>
-              </div>
-              {rides.length === 0 ? (
-                <p className="acct-empty">No test rides yet. Book one and it will appear here with its status. Rides booked while signed out are not linked to your account.</p>
-              ) : (
-                <ul className="acct-list">
-                  {rides.map((ride) => {
-                    const status = RIDE_STATUS[ride.status] ?? RIDE_STATUS.NEW;
-                    return (
-                      <li key={ride.id}>
+            <div className="acct-main">
+              {tab === "overview" ? (
+                <>
+                  <div className="acct-hello">
+                    <div>
+                      <h1 className="acct-h1">Hello, {first}.</h1>
+                      <p className="acct-note">Your details and bookings in one place.</p>
+                    </div>
+                    <a href="#book" className="btn btn-p">Book a test ride</a>
+                  </div>
+                  {latest ? (
+                    <article className="card acct-card">
+                      <div className="acct-card-h">
                         <div>
-                          <b>{ride.model}</b> · {ride.city}
-                          <small>{ride.date ? `Preferred ${ride.date} · ` : ""}booked {when(ride.createdAt)}</small>
-                          <small>{status.note}</small>
+                          <p className="acct-k">Your test ride</p>
+                          <h2>{latest.model} · {latest.city}</h2>
+                          <p className="acct-note">{latest.date ? `Preferred ${latest.date} · ` : ""}booked {when(latest.createdAt)}</p>
                         </div>
-                        <span className={`acct-pill ${status.tone}`}>{status.label}</span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </article>
+                        <span className={`acct-pill ${(RIDE_STATUS[latest.status] ?? RIDE_STATUS.NEW).tone}`}>{(RIDE_STATUS[latest.status] ?? RIDE_STATUS.NEW).label}</span>
+                      </div>
+                      <Tracker status={latest.status} />
+                      {rides.length > 1 ? <Link href="/account?tab=rides" scroll={false} className="acct-more">See all {rides.length} test rides</Link> : null}
+                    </article>
+                  ) : (
+                    <article className="card acct-card">
+                      <p className="acct-k">Your test ride</p>
+                      <p className="acct-empty">No test rides yet. Book one and it will show here with its progress. Rides booked while signed out are not linked to your account.</p>
+                    </article>
+                  )}
+                  <div className="acct-facts">
+                    <div className="card"><span className="acct-k">Mobile</span><b>{user.phone || "—"}</b></div>
+                    <div className="card"><span className="acct-k">City</span><b>{user.city || "—"}</b></div>
+                    <div className="card"><span className="acct-k">Model you like</span><b>{user.preferredModel || "Not decided"}</b></div>
+                  </div>
+                  <article className="card acct-card">
+                    <div className="acct-card-h"><h2>Orders</h2><Link href="/account?tab=profile" scroll={false} className="acct-more">Edit profile</Link></div>
+                    <p className="acct-empty">{ORDERS_EMPTY}</p>
+                  </article>
+                </>
+              ) : null}
 
-            <article className="card acct-card">
-              <div className="acct-card-h"><h2>Orders</h2></div>
-              <p className="acct-empty">No orders yet. MRIGA scooters are sold at the Rohini showroom: book a test ride or message us on WhatsApp to buy one.</p>
-            </article>
+              {tab === "rides" ? (
+                <article className="card acct-card">
+                  <div className="acct-card-h">
+                    <h2>Test rides</h2>
+                    <a href="#book" className="btn btn-p btn-sm">Book a test ride</a>
+                  </div>
+                  {rides.length === 0 ? <p className="acct-empty">No test rides yet. Book one and it will appear here with its status. Rides booked while signed out are not linked to your account.</p> : rideList}
+                </article>
+              ) : null}
 
-            {retailer || enquiries.length > 0 ? (
-              <article className="card acct-card">
-                <div className="acct-card-h">
-                  <h2>Dealer enquiries</h2>
-                  <Link href="/dealers#apply" className="btn btn-g btn-sm">New enquiry</Link>
-                </div>
-                {enquiries.length === 0 ? (
-                  <p className="acct-empty">No dealer enquiries from this account yet.</p>
-                ) : (
-                  <ul className="acct-list">
-                    {enquiries.map((item) => {
-                      const status = DEALER_STATUS[item.status] ?? DEALER_STATUS.NEW;
-                      return (
-                        <li key={item.id}>
-                          <div>
-                            <b>{item.model}</b> · {item.location}
-                            <small>{item.reference} · sent {when(item.createdAt)}</small>
-                          </div>
-                          <span className={`acct-pill ${status.tone}`}>{status.label}</span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </article>
-            ) : null}
+              {tab === "orders" ? (
+                <article className="card acct-card">
+                  <div className="acct-card-h"><h2>Orders</h2></div>
+                  <p className="acct-empty">{ORDERS_EMPTY} Book a test ride or message us on WhatsApp to buy one.</p>
+                </article>
+              ) : null}
 
-            <article className="card acct-card acct-wide">
-              <div className="acct-card-h"><h2>Edit profile</h2></div>
-              <ProfileForm profile={{ name: user.name, email: user.email, phone: user.phone, city: user.city, preferredModel: user.preferredModel, updatesOptIn: user.updatesOptIn, hasPassword: Boolean(user.passwordHash) }} />
-            </article>
+              {tab === "enquiries" ? (
+                <article className="card acct-card">
+                  <div className="acct-card-h">
+                    <h2>Dealer enquiries</h2>
+                    <Link href="/dealers#apply" className="btn btn-g btn-sm">New enquiry</Link>
+                  </div>
+                  {enquiries.length === 0 ? (
+                    <p className="acct-empty">No dealer enquiries from this account yet.</p>
+                  ) : (
+                    <ul className="acct-list">
+                      {enquiries.map((item) => {
+                        const status = DEALER_STATUS[item.status] ?? DEALER_STATUS.NEW;
+                        return (
+                          <li key={item.id}>
+                            <div>
+                              <b>{item.model}</b> · {item.location}
+                              <small>{item.reference} · sent {when(item.createdAt)}</small>
+                            </div>
+                            <span className={`acct-pill ${status.tone}`}>{status.label}</span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </article>
+              ) : null}
 
-            {user.passwordHash ? (
-              <article className="card acct-card">
-                <div className="acct-card-h"><h2>Password</h2></div>
-                <p className="acct-note">Changing it signs you out on every other device.</p>
-                <PasswordForm />
-              </article>
-            ) : null}
+              {tab === "profile" ? (
+                <>
+                  <article className="card acct-card">
+                    <div className="acct-card-h"><h2>Your details</h2></div>
+                    <dl className="acct-dl">
+                      <dt>Email</dt><dd>{user.email || "—"}</dd>
+                      <dt>Mobile</dt><dd>{user.phone || "—"}</dd>
+                      <dt>Sign-in</dt><dd>{hasPassword ? "Password" : "No password yet. Ask us on WhatsApp for one."}</dd>
+                      <dt>Last sign-in</dt><dd>{user.lastLoginAt ? when(user.lastLoginAt) : "—"}</dd>
+                    </dl>
+                  </article>
+                  <article className="card acct-card">
+                    <div className="acct-card-h"><h2>Edit profile</h2></div>
+                    <ProfileForm profile={{ name: user.name, email: user.email, phone: user.phone, city: user.city, preferredModel: user.preferredModel, updatesOptIn: user.updatesOptIn, hasPassword }} />
+                  </article>
+                </>
+              ) : null}
 
+              {tab === "password" ? (
+                <article className="card acct-card acct-narrow">
+                  <div className="acct-card-h"><h2>Password</h2></div>
+                  <p className="acct-note">Changing it signs you out on every other device.</p>
+                  <PasswordForm />
+                </article>
+              ) : null}
+            </div>
           </div>
         </section>
       </main>
