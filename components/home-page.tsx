@@ -93,7 +93,7 @@ export function HomePage() {
             <div className="mq">
               {[0, 1].map((copy) => (
                 <span key={copy}>
-                  MIRA by MRIGA <i /> Star Product <i /> Barbie Blush · Honey Peach · Caramel Mocha <i /> Up to 85 km <i /> Rohini, New Delhi <i />
+                  Smart mobility <i /> Sustainable future <i /> MIRA by MRIGA <i /> Ride electric, ride easy <i /> Rohini, New Delhi <i />
                 </span>
               ))}
             </div>
