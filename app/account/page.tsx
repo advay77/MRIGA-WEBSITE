@@ -7,6 +7,7 @@ import { SiteFrame } from "@/components/site-frame";
 import { requireSessionLookup } from "@/lib/auth";
 import { initials } from "@/lib/initials";
 import { prisma } from "@/lib/db";
+import { orderStatus } from "@/lib/leads";
 
 export const metadata: Metadata = { title: "MRIGA — My account", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -68,13 +69,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const userId = session.user.id;
   const asked = (await searchParams).tab;
 
-  const [user, rides, enquiries] = await Promise.all([
+  const [user, rides, enquiries, orders] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
       select: { name: true, email: true, phone: true, role: true, createdAt: true, lastLoginAt: true, passwordHash: true, city: true, preferredModel: true, updatesOptIn: true },
     }),
-    prisma.testRide.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, model: true, city: true, date: true, status: true, createdAt: true } }),
+    prisma.testRide.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, model: true, city: true, date: true, status: true, createdAt: true, confirmedAt: true } }),
     prisma.dealerApplication.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, reference: true, model: true, location: true, status: true, createdAt: true } }),
+    prisma.order.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, reference: true, model: true, colour: true, battery: true, amount: true, status: true, createdAt: true, deliveredAt: true } }),
   ]);
   if (!user) redirect("/login");
   const retailer = user.role === "RETAILER";
@@ -85,13 +87,31 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const menu: { id: Tab; label: string; count?: number }[] = [
     { id: "overview", label: "Overview" },
     { id: "rides", label: "Test rides", count: rides.length },
-    { id: "orders", label: "Orders" },
+    { id: "orders", label: "Orders", count: orders.length },
     ...(showEnquiries ? [{ id: "enquiries" as const, label: "Dealer enquiries", count: enquiries.length }] : []),
     { id: "profile", label: "Profile" },
     ...(hasPassword ? [{ id: "password" as const, label: "Password" }] : []),
   ];
   const tab: Tab = menu.some((item) => item.id === asked) ? (asked as Tab) : "overview";
   const latest = rides[0];
+
+  const orderList = (
+    <ul className="acct-list">
+      {orders.map((order) => {
+        const status = orderStatus(order.status);
+        return (
+          <li key={order.id}>
+            <div>
+              <b>{order.model}</b>{order.colour ? ` · ${order.colour}` : ""}{order.battery ? ` · ${order.battery}` : ""}
+              <small>{order.reference} · booked {when(order.createdAt)}{order.amount !== null ? ` · ₹${order.amount.toLocaleString("en-IN")}` : ""}</small>
+              {order.deliveredAt ? <small>Delivered {when(order.deliveredAt)}</small> : null}
+            </div>
+            <span className={`acct-pill ${status.tone === "ok" ? "ok" : status.tone === "off" ? "off" : "wait"}`}>{status.label}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
 
   const rideList = (
     <ul className="acct-list">
@@ -102,7 +122,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
             <div>
               <b>{ride.model}</b> · {ride.city}
               <small>{ride.date ? `Preferred ${ride.date} · ` : ""}booked {when(ride.createdAt)}</small>
-              <small>{status.note}</small>
+              {ride.confirmedAt && ride.status !== "CANCELLED" ? <small className="acct-confirmed">Ride time: {when(ride.confirmedAt)}</small> : <small>{status.note}</small>}
             </div>
             <span className={`acct-pill ${status.tone}`}>{status.label}</span>
           </li>
@@ -158,6 +178,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
                         </div>
                         <span className={`acct-pill ${(RIDE_STATUS[latest.status] ?? RIDE_STATUS.NEW).tone}`}>{(RIDE_STATUS[latest.status] ?? RIDE_STATUS.NEW).label}</span>
                       </div>
+                      {latest.confirmedAt && latest.status !== "CANCELLED" ? <p className="acct-confirmed">Ride time fixed: {when(latest.confirmedAt)} at the Rohini showroom.</p> : null}
                       <Tracker status={latest.status} />
                       {rides.length > 1 ? <Link href="/account?tab=rides" scroll={false} className="acct-more">See all {rides.length} test rides</Link> : null}
                     </article>
@@ -174,7 +195,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
                   </div>
                   <article className="card acct-card">
                     <div className="acct-card-h"><h2>Orders</h2><Link href="/account?tab=profile" scroll={false} className="acct-more">Edit profile</Link></div>
-                    <p className="acct-empty">{ORDERS_EMPTY}</p>
+                    {orders.length === 0 ? <p className="acct-empty">{ORDERS_EMPTY}</p> : orderList}
                   </article>
                 </>
               ) : null}
@@ -192,7 +213,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
               {tab === "orders" ? (
                 <article className="card acct-card">
                   <div className="acct-card-h"><h2>Orders</h2></div>
-                  <p className="acct-empty">{ORDERS_EMPTY} Book a test ride or message us on WhatsApp to buy one.</p>
+                  {orders.length === 0 ? <p className="acct-empty">{ORDERS_EMPTY} Book a test ride or message us on WhatsApp to buy one.</p> : orderList}
                 </article>
               ) : null}
 

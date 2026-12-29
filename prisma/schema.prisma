@@ -25,11 +25,14 @@ model User {
   city           String?
   preferredModel String?
   updatesOptIn   Boolean             @default(false)
+  // Set by the desk to block an account: it cannot sign in and every session is ended.
+  disabledAt     DateTime?
   sessions       Session[]
   views          PageView[]
   logins         LoginEvent[]
   rides          TestRide[]
   applications   DealerApplication[]
+  orders         Order[]
 
   @@index([role, createdAt])
 }
@@ -81,6 +84,8 @@ model TestRide {
   status    String    @default("NEW")
   adminNote String?
   statusAt  DateTime?
+  // The ride time the desk fixed with the customer, shown on their My account page.
+  confirmedAt DateTime?
 
   @@index([createdAt])
   @@index([userId])
@@ -149,4 +154,45 @@ model MediaAsset {
   width     Int?
   height    Int?
   updatedAt DateTime @updatedAt
+}
+
+// A scooter sold at the showroom, recorded by the desk. Linked to the customer's account when
+// the phone number matches one, so it shows on their My account page.
+model Order {
+  id          String    @id @default(cuid())
+  reference   String    @unique
+  userId      String?
+  user        User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name        String
+  phone       String
+  model       String
+  colour      String?
+  battery     String?
+  // Price in rupees, whole numbers.
+  amount      Int?
+  // BOOKED | DELIVERED | CANCELLED (lib/leads.ts).
+  status      String    @default("BOOKED")
+  adminNote   String?
+  deliveredAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([createdAt])
+  @@index([userId])
+  @@index([phone])
+  @@index([status, createdAt])
+}
+
+// Every change made on the desk: who did it, what, and to what. Names are copied in, so the
+// log still reads correctly after a staff login is removed.
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  actorName String
+  action    String
+  target    String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([actorId, createdAt])
 }

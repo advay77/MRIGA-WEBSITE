@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useId, useState, type ChangeEvent } from "react";
 import { useFormStatus } from "react-dom";
-import { commitMedia, issueLogin, type IssuedLogin } from "@/lib/admin-actions";
+import { commitMedia, createStaff, issueLogin, type IssuedLogin } from "@/lib/admin-actions";
 
 // Disables itself and shows a busy label while its form's server action runs,
 // so a slow upload or save cannot be submitted twice.
@@ -181,6 +181,36 @@ export function IssueLogin({ id, mode, label, confirm }: { id: string; mode: "re
         {pending ? "Working…" : label}
       </button>
       {state && !state.ok ? <small className="err" role="alert">{state.error}</small> : null}
+    </form>
+  );
+}
+
+// The owner adds a staff login; the temporary password is shown once, like IssueLogin.
+export function StaffForm() {
+  const [state, action, pending] = useActionState<IssuedLogin | null, FormData>(createStaff, null);
+  const [copied, setCopied] = useState(false);
+  if (state?.ok) {
+    return (
+      <div className="issued" role="status">
+        <p>Login <b>{state.login}</b></p>
+        <p>Password <code>{state.password}</code>{" "}
+          <button type="button" className="ulink" onClick={() => navigator.clipboard?.writeText(state.password).then(() => setCopied(true), () => undefined)}>{copied ? "Copied" : "Copy"}</button>
+        </p>
+        <small>{state.note} It is not shown again.</small>
+      </div>
+    );
+  }
+  return (
+    <form action={action} className="form staff-form">
+      <div className="field-grid">
+        <div className="fld"><label htmlFor="staff-name">Name</label><input id="staff-name" name="name" className="plain-in" required minLength={2} maxLength={60} autoComplete="off" /></div>
+        <div className="fld"><label htmlFor="staff-email">Email</label><input id="staff-email" name="email" type="email" className="plain-in" required maxLength={120} autoComplete="off" /></div>
+      </div>
+      <button type="submit" className="btn btn-p" disabled={pending} aria-busy={pending}>
+        {pending ? <span className="spinner" aria-hidden="true" /> : null}
+        {pending ? "Adding…" : "Add staff login"}
+      </button>
+      {state && !state.ok ? <p className="desk-note bad" role="alert">{state.error}</p> : null}
     </form>
   );
 }

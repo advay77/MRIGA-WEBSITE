@@ -790,6 +790,8 @@ textarea.plain-in{min-height:88px;resize:vertical}
 .acct-facts .card{padding:18px 20px;display:flex;flex-direction:column;gap:2px}
 .acct-facts b{color:var(--ink);font-size:16px;overflow-wrap:anywhere}
 .acct-narrow{max-width:560px}
+.acct-list small.acct-confirmed,p.acct-confirmed{color:#245c32;font-weight:600}
+p.acct-confirmed{margin:0;padding:10px 14px;border-radius:12px;background:#eef6ea;font-size:14px}
 .acct-steps{list-style:none;margin:4px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 .acct-steps li{position:relative;display:flex;flex-direction:column;gap:4px;padding:34px 12px 0 0;font-size:13px;color:var(--muted)}
 .acct-steps li::before{content:"";position:absolute;top:10px;left:0;right:0;height:3px;background:var(--chip)}

@@ -49,3 +49,18 @@ export function telHref(phone: string) {
   const digits = phone.replace(/\D/g, "");
   return digits.length === 10 ? `+91${digits}` : `+${digits}`;
 }
+
+export function orderSearch(q: string, status: string | null): Prisma.OrderWhereInput {
+  const base = status ? { status } : {};
+  if (!q) return base;
+  const digits = q.replace(/\D/g, "");
+  return {
+    ...base,
+    OR: [
+      { reference: { contains: q.toUpperCase() } },
+      { name: { contains: q, mode: "insensitive" } },
+      { model: { contains: q.toUpperCase() } },
+      ...(digits.length >= 3 ? [{ phone: { contains: digits } }] : []),
+    ],
+  };
+}

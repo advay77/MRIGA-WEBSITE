@@ -281,3 +281,16 @@
 .issued p{margin:0}
 .issued code{font-size:15px;font-weight:700;letter-spacing:.04em;user-select:all}
 .issued small{color:var(--muted)}
+
+/* Orders, ride time, blocking, staff */
+.order-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:860px){.order-grid{grid-template-columns:1fr 1fr}}
+@media (max-width:560px){.order-grid{grid-template-columns:1fr}}
+.lead-time{display:grid;gap:4px}
+.lead-time label{font-size:12px;font-weight:600;color:var(--muted)}
+.lead-time small{color:var(--muted);font-size:12px}
+.admin-table tr.is-blocked td{background:#fbf3f2}
+.block-btn{color:#8d2a1f}
+.staff-row{align-items:center}
+.staff-row form{margin-left:auto}
+.staff-form{margin-top:8px}

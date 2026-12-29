@@ -12,7 +12,7 @@ import { Prisma } from "@prisma/client";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { normalizePhone } from "@/lib/validators";
 import { CONTENT_FIELDS, CONTENT_GROUPS, mediaSlot } from "@/lib/site-copy";
-import { isStatus, NOTE_MAX, type LeadKind } from "@/lib/leads";
+import { fromIstInput, isOrderStatus, isStatus, NOTE_MAX, ORDER_BATTERIES, ORDER_MODELS, orderStatus, statusInfo, type LeadKind } from "@/lib/leads";
 import { MAX_UPLOAD_BYTES, readUpload, safeFileName } from "@/lib/uploads";
 import { MAX_DIRECT_BYTES, inspectObject, isObjectPathFor, removeObjects } from "@/lib/storage";
 import { safeNext } from "@/lib/validators";
@@ -20,20 +20,34 @@ import { whatsappDigits } from "@/lib/whatsapp";
 import { modelKey, modelOverrideSchema } from "@/lib/models";
 import { isModelId, type ModelId } from "@/lib/specs";
 
-async function requireAdmin() {
-  if (!(await sameOrigin())) return false;
-  const session = await getSession();
-  return session?.user.role === "ADMIN";
-}
-
 async function adminSession() {
   if (!(await sameOrigin())) return null;
   const session = await getSession();
   return session?.user.role === "ADMIN" ? session : null;
 }
 
+// The signed-in desk user, or null. Every action that changes something records it with audit().
+const requireAdmin = adminSession;
+type Desk = NonNullable<Awaited<ReturnType<typeof adminSession>>>;
+
+// The owner is the desk account from ADMIN_EMAIL. Only the owner adds or blocks staff logins.
+function isOwner(desk: Desk) {
+  const owner = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  return Boolean(owner && desk.user.email === owner);
+}
+
+// Never throws: a logging failure must not undo the change it describes.
+async function audit(desk: Desk, action: string, target?: string | null) {
+  try {
+    await prisma.auditLog.create({ data: { actorId: desk.user.id, actorName: desk.user.name || desk.user.email || "Desk", action: action.slice(0, 200), target: target ? target.slice(0, 200) : null } });
+  } catch {
+    console.error("audit entry could not be saved");
+  }
+}
+
 export async function saveSiteContent(form: FormData) {
-  if (!(await requireAdmin())) redirect("/admin/login");
+  const desk = await requireAdmin();
+  if (!desk) redirect("/admin/login");
   const rows = CONTENT_FIELDS.flatMap((field) => {
     if (!form.has(field.key)) return [];
     const raw = form.get(field.key);
@@ -57,6 +71,8 @@ export async function saveSiteContent(form: FormData) {
       ),
     );
     updateTag(SITE_CONTENT_TAG);
+    const group = CONTENT_GROUPS.find((item) => item.id === form.get("block"));
+    await audit(desk, "Saved website text", group?.title ?? (String(form.get("model") || "") || null));
   }
   const block = CONTENT_GROUPS.find((group) => group.id === form.get("block"))?.id;
   const model = String(form.get("model") || "");
@@ -72,7 +88,8 @@ function slotHome(group: string) {
 }
 
 export async function saveMedia(form: FormData) {
-  if (!(await requireAdmin())) redirect("/admin/login");
+  const desk = await requireAdmin();
+  if (!desk) redirect("/admin/login");
   const slot = mediaSlot(String(form.get("slot") || ""));
   const home = slot ? slotHome(slot.group) : "/admin?section=photos";
   const failed = slot ? `${home}&saved=photo-error&slot=${slot.id}#photo-${slot.id}` : "/admin?section=photos&saved=photo-error";
@@ -91,13 +108,15 @@ export async function saveMedia(form: FormData) {
   });
   if (before?.path) await removeObjects([before.path]);
   updateTag(SITE_CONTENT_TAG);
+  await audit(desk, "Uploaded a photo", slot.label);
   redirect(`${home}&saved=${slot.id}&t=${Date.now()}#photo-${slot.id}`);
 }
 
 // Step 3 of a direct upload (see app/api/admin/media/sign): the file is already in the bucket.
 // Check its real bytes and size there, then point the slot at it and drop the old object.
 export async function commitMedia(input: { slot: string; path: string; name: string; width?: number; height?: number }) {
-  if (!(await requireAdmin())) redirect("/admin/login");
+  const desk = await requireAdmin();
+  if (!desk) redirect("/admin/login");
   const slot = mediaSlot(String(input.slot || ""));
   if (!slot) redirect("/admin?section=photos&saved=photo-error");
   const home = slotHome(slot.group);
@@ -116,19 +135,22 @@ export async function commitMedia(input: { slot: string; path: string; name: str
   await prisma.mediaAsset.upsert({ where: { slot: slot.id }, create: { slot: slot.id, ...data }, update: data });
   if (before?.path && before.path !== path) await removeObjects([before.path]);
   updateTag(SITE_CONTENT_TAG);
+  await audit(desk, "Uploaded a photo", slot.label);
   redirect(`${home}&saved=${slot.id}&t=${Date.now()}#photo-${slot.id}`);
 }
 
 // Removes an uploaded photo: the slot goes back to its built-in photo, or disappears from the
 // RIVA/VIRA gallery when it has none.
 export async function removeMedia(form: FormData) {
-  if (!(await requireAdmin())) redirect("/admin/login");
+  const desk = await requireAdmin();
+  if (!desk) redirect("/admin/login");
   const slot = mediaSlot(String(form.get("slot") || ""));
   if (!slot) redirect("/admin?section=photos");
   const before = await prisma.mediaAsset.findUnique({ where: { slot: slot.id }, select: { path: true } });
   await prisma.mediaAsset.deleteMany({ where: { slot: slot.id } });
   if (before?.path) await removeObjects([before.path]);
   updateTag(SITE_CONTENT_TAG);
+  await audit(desk, "Went back to the built-in photo", slot.label);
   const home = slotHome(slot.group);
   redirect(`${home}&saved=removed-${slot.id}&t=${Date.now()}#photo-${slot.id}`);
 }
@@ -169,7 +191,8 @@ function readModelForm(form: FormData) {
 const MODEL_ERROR_FIELD: Record<string, string> = { status: "status", tagline: "tagline", summary: "summary", highlights: "highlights", groups: "specs" };
 
 export async function saveModel(form: FormData) {
-  if (!(await requireAdmin())) redirect("/admin/login");
+  const desk = await requireAdmin();
+  if (!desk) redirect("/admin/login");
   const raw = String(form.get("model") || "");
   if (!isModelId(raw)) redirect("/admin?section=models");
   const id: ModelId = raw;
@@ -181,22 +204,26 @@ export async function saveModel(form: FormData) {
   const value = JSON.stringify(parsed.data);
   await prisma.siteSetting.upsert({ where: { key: modelKey(id) }, create: { key: modelKey(id), value }, update: { value } });
   updateTag(SITE_CONTENT_TAG);
+  await audit(desk, "Saved model text and specifications", id.toUpperCase());
   redirect(`/admin?section=models&model=${id}&saved=text#details`);
 }
 
 // Puts a model's text and specifications back to the original lib/specs.json values.
 export async function resetModel(form: FormData) {
-  if (!(await requireAdmin())) redirect("/admin/login");
+  const desk = await requireAdmin();
+  if (!desk) redirect("/admin/login");
   const raw = String(form.get("model") || "");
   if (!isModelId(raw)) redirect("/admin?section=models");
   await prisma.siteSetting.deleteMany({ where: { key: modelKey(raw) } });
   updateTag(SITE_CONTENT_TAG);
+  await audit(desk, "Reset model text to the original", raw.toUpperCase());
   redirect(`/admin?section=models&model=${raw}&saved=reset#details`);
 }
 
 // Marks a test ride or dealer application as contacted, done, etc., with an optional note.
 export async function updateLead(form: FormData) {
-  if (!(await requireAdmin())) redirect("/admin/login");
+  const desk = await requireAdmin();
+  if (!desk) redirect("/admin/login");
   const kind: LeadKind = form.get("kind") === "dealer" ? "dealer" : "ride";
   const id = String(form.get("id") || "").slice(0, 40);
   const status = form.get("status");
@@ -209,12 +236,19 @@ export async function updateLead(form: FormData) {
   const data = { status, adminNote: note || null };
   const where = { id };
   const current = kind === "ride"
-    ? await prisma.testRide.findUnique({ where, select: { status: true } })
-    : await prisma.dealerApplication.findUnique({ where, select: { status: true } });
+    ? await prisma.testRide.findUnique({ where, select: { status: true, name: true } })
+    : await prisma.dealerApplication.findUnique({ where, select: { status: true, name: true } });
   if (!current) redirect(returnTo);
   const update = { ...data, ...(current.status !== status ? { statusAt: new Date() } : {}) };
-  if (kind === "ride") await prisma.testRide.update({ where, data: update });
-  else await prisma.dealerApplication.update({ where, data: update });
+  if (kind === "ride") {
+    // The ride time the desk fixed on the call; empty clears it.
+    const confirmedAt = fromIstInput(form.get("confirmed"));
+    await prisma.testRide.update({ where, data: { ...update, confirmedAt } });
+    await audit(desk, `Updated a test ride: ${statusInfo("ride", status).label}${confirmedAt ? ", ride time set" : ""}`, current.name);
+  } else {
+    await prisma.dealerApplication.update({ where, data: update });
+    await audit(desk, `Updated a dealer enquiry: ${statusInfo("dealer", status).label}`, current.name);
+  }
 
   const url = new URL(returnTo, "http://desk.local");
   url.searchParams.set("updated", id);
@@ -229,14 +263,15 @@ export async function signOutAdmin() {
 
 // Deletes a spam or test lead for good. The desk confirms in the browser first.
 export async function deleteLead(form: FormData) {
-  if (!(await requireAdmin())) redirect("/admin/login");
+  const desk = await requireAdmin();
+  if (!desk) redirect("/admin/login");
   const kind: LeadKind = form.get("kind") === "dealer" ? "dealer" : "ride";
   const id = String(form.get("id") || "").slice(0, 40);
   const back = safeNext(String(form.get("back") || ""));
   const returnTo = back.startsWith("/admin?") ? back : `/admin?section=${kind === "ride" ? "rides" : "applications"}`;
   if (id) {
-    if (kind === "ride") await prisma.testRide.deleteMany({ where: { id } });
-    else await prisma.dealerApplication.deleteMany({ where: { id } });
+    const { count } = kind === "ride" ? await prisma.testRide.deleteMany({ where: { id } }) : await prisma.dealerApplication.deleteMany({ where: { id } });
+    if (count) await audit(desk, kind === "ride" ? "Deleted a test ride" : "Deleted a dealer enquiry", id);
   }
   const url = new URL(returnTo, "http://desk.local");
   url.searchParams.delete("updated");
@@ -264,6 +299,7 @@ export async function changeAdminPassword(form: FormData) {
     prisma.user.update({ where: { id: session.user.id }, data: { passwordHash } }),
     prisma.session.deleteMany({ where: { userId: session.user.id, id: { not: session.id } } }),
   ]);
+  await audit(session, "Changed own desk password");
   redirect(`/admin?section=settings&saved=pw-ok&n=${others.count}#password`);
 }
 
@@ -330,7 +366,10 @@ export async function issueLogin(_previous: IssuedLogin | null, form: FormData):
   const id = String(form.get("id") || "");
   if (!id || id.length > 64) return { ok: false, error: "Nothing was selected." };
   try {
-    return form.get("mode") === "retailer" ? await createRetailerLogin(id) : await resetPassword(id);
+    const retailer = form.get("mode") === "retailer";
+    const result = retailer ? await createRetailerLogin(id) : await resetPassword(id);
+    if (result.ok) await audit(session, retailer ? "Created a retailer login" : "Reset a password", result.login);
+    return result;
   } catch {
     console.error("issue login failed");
     return { ok: false, error: "Could not save. Try again." };
@@ -342,13 +381,15 @@ export async function signOutOtherDesks() {
   const session = await adminSession();
   if (!session) redirect("/admin/login");
   const { count } = await prisma.session.deleteMany({ where: { userId: session.user.id, id: { not: session.id } } });
+  await audit(session, "Signed the desk out on other browsers", String(count));
   redirect(`/admin?section=settings&saved=others&n=${count}#sessions`);
 }
 
 // Saves a model's accessory list: up to 8 rows; a row without a name is left out (its photo
 // slot is kept for when the row is filled again).
 export async function saveAccessories(form: FormData) {
-  if (!(await requireAdmin())) redirect("/admin/login");
+  const desk = await requireAdmin();
+  if (!desk) redirect("/admin/login");
   const raw = String(form.get("model") || "");
   if (!isModelId(raw)) redirect("/admin?section=models");
   const id: ModelId = raw;
@@ -368,15 +409,138 @@ export async function saveAccessories(form: FormData) {
   const value = JSON.stringify(parsed.data);
   await prisma.siteSetting.upsert({ where: { key: accessoryKey(id) }, create: { key: accessoryKey(id), value }, update: { value } });
   updateTag(SITE_CONTENT_TAG);
+  await audit(desk, "Saved accessories", id.toUpperCase());
   redirect(`/admin?section=models&model=${id}&saved=accessories#accessories`);
 }
 
 // Puts a model's accessories back to the built-in list.
 export async function resetAccessories(form: FormData) {
-  if (!(await requireAdmin())) redirect("/admin/login");
+  const desk = await requireAdmin();
+  if (!desk) redirect("/admin/login");
   const raw = String(form.get("model") || "");
   if (!isModelId(raw)) redirect("/admin?section=models");
   await prisma.siteSetting.deleteMany({ where: { key: accessoryKey(raw) } });
   updateTag(SITE_CONTENT_TAG);
+  await audit(desk, "Reset accessories to the original", raw.toUpperCase());
   redirect(`/admin?section=models&model=${raw}&saved=acc-reset#accessories`);
+}
+
+// Blocks or unblocks an account. Customers and retailers: any desk user. Staff logins: only the
+// owner, and never the owner's own account. Blocking ends every session at once.
+export async function toggleBlock(form: FormData) {
+  const desk = await requireAdmin();
+  if (!desk) redirect("/admin/login");
+  const id = String(form.get("id") || "").slice(0, 40);
+  const back = safeNext(String(form.get("back") || ""));
+  const returnTo = back.startsWith("/admin?") ? back : "/admin?section=customers";
+  const user = id ? await prisma.user.findUnique({ where: { id }, select: { id: true, name: true, role: true, email: true, disabledAt: true } }) : null;
+  const staff = user?.role === "ADMIN";
+  const allowed = user && user.id !== desk.user.id && (!staff || (isOwner(desk) && user.email !== process.env.ADMIN_EMAIL?.trim().toLowerCase()));
+  if (!user || !allowed) redirect(returnTo);
+  const block = !user.disabledAt;
+  await prisma.$transaction([
+    prisma.user.update({ where: { id: user.id }, data: { disabledAt: block ? new Date() : null } }),
+    ...(block ? [prisma.session.deleteMany({ where: { userId: user.id } })] : []),
+  ]);
+  await audit(desk, `${block ? "Blocked" : "Unblocked"} ${staff ? "a staff login" : user.role === "RETAILER" ? "a retailer" : "a customer"}`, user.name);
+  const url = new URL(returnTo, "http://desk.local");
+  url.searchParams.set("saved", block ? "blocked" : "unblocked");
+  redirect(`${url.pathname}${url.search}`);
+}
+
+export type StaffResult = IssuedLogin;
+
+// The owner adds a staff login for the desk: same desk, own email and password, so the log
+// shows who did what. The temporary password is shown once.
+export async function createStaff(_previous: StaffResult | null, form: FormData): Promise<StaffResult> {
+  const desk = await adminSession();
+  if (!desk) redirect("/admin/login");
+  if (!isOwner(desk)) return { ok: false, error: "Only the owner's desk account can add staff." };
+  if (!(await hit(`desk-staff:${desk.user.id}`, 10, 60 * 60 * 1000))) return { ok: false, error: "Too many in an hour. Try again later." };
+  const name = clean(form.get("name")).slice(0, 60);
+  const email = clean(form.get("email")).toLowerCase().slice(0, 120);
+  if (name.length < 2) return { ok: false, error: "Enter the staff member's name." };
+  if (!/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(email)) return { ok: false, error: "Enter a valid email." };
+  if (await prisma.user.findUnique({ where: { email }, select: { id: true } })) return { ok: false, error: "That email already has an account." };
+  const password = temporaryPassword();
+  try {
+    await prisma.user.create({ data: { name, email, passwordHash: await hashPassword(password), role: "ADMIN" } });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return { ok: false, error: "That email already has an account." };
+    console.error("staff login failed");
+    return { ok: false, error: "Could not save. Try again." };
+  }
+  await audit(desk, "Added a staff login", `${name} (${email})`);
+  return { ok: true, password, login: email, note: "They sign in at /admin/login, then change the password under Desk account." };
+}
+
+const ORDER_NOTE_MAX = NOTE_MAX;
+
+function orderReference() {
+  const letters = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  return `MRG-${Array.from({ length: 6 }, () => letters[randomInt(letters.length)]).join("")}`;
+}
+
+// Records a sale (no id) or updates one (with id). The phone links it to a customer or retailer
+// account with the same number, so it shows on their My account page.
+export async function saveOrder(form: FormData) {
+  const desk = await requireAdmin();
+  if (!desk) redirect("/admin/login");
+  const id = String(form.get("id") || "").slice(0, 40);
+  const status = form.get("status");
+  const note = clean(form.get("note")).slice(0, ORDER_NOTE_MAX);
+  const fail: (code: string) => never = (code) => redirect(`/admin?section=orders&saved=order-${code}${id ? `#order-${id}` : "#new-order"}`);
+  if (!isOrderStatus(status)) fail("error");
+
+  if (id) {
+    const current = await prisma.order.findUnique({ where: { id }, select: { status: true, deliveredAt: true, reference: true } });
+    if (!current) fail("error");
+    await prisma.order.update({
+      where: { id },
+      data: { status, adminNote: note || null, ...(status === "DELIVERED" && !current.deliveredAt ? { deliveredAt: new Date() } : {}) },
+    });
+    await audit(desk, `Updated an order: ${orderStatus(status).label}`, current.reference);
+    redirect(`/admin?section=orders&updated=${id}#order-${id}`);
+  }
+
+  const name = clean(form.get("name")).slice(0, 80);
+  const phone = normalizePhone(String(form.get("phone") || ""));
+  const model = String(form.get("model") || "");
+  const colour = clean(form.get("colour")).slice(0, 40) || null;
+  const batteryRaw = String(form.get("battery") || "");
+  const battery = (ORDER_BATTERIES as readonly string[]).includes(batteryRaw) ? batteryRaw : null;
+  const amountRaw = String(form.get("amount") || "").replace(/[^\d]/g, "");
+  const amount = amountRaw ? Math.min(Number(amountRaw), 10_000_000) : null;
+  if (name.length < 2) fail("name");
+  if (phone.length < 10 || phone.length > 15) fail("phone");
+  if (!(ORDER_MODELS as readonly string[]).includes(model)) fail("error");
+  const account = await prisma.user.findUnique({ where: { phone }, select: { id: true, role: true } });
+  const userId = account && account.role !== "ADMIN" ? account.id : null;
+  let created: { id: string; reference: string } | null = null;
+  for (let attempt = 0; attempt < 3 && !created; attempt += 1) {
+    try {
+      created = await prisma.order.create({
+        data: { reference: orderReference(), name, phone, model, colour, battery, amount, status, adminNote: note || null, userId, ...(status === "DELIVERED" ? { deliveredAt: new Date() } : {}) },
+        select: { id: true, reference: true },
+      });
+    } catch (error) {
+      if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")) throw error;
+    }
+  }
+  if (!created) fail("error");
+  await audit(desk, `Recorded a sale: ${model}`, `${created.reference} · ${name}`);
+  redirect(`/admin?section=orders&saved=order-new&updated=${created.id}${userId ? "&linked=1" : ""}#order-${created.id}`);
+}
+
+// Deletes an order entered by mistake. The desk confirms in the browser first.
+export async function deleteOrder(form: FormData) {
+  const desk = await requireAdmin();
+  if (!desk) redirect("/admin/login");
+  const id = String(form.get("id") || "").slice(0, 40);
+  const order = id ? await prisma.order.findUnique({ where: { id }, select: { reference: true } }) : null;
+  if (order) {
+    await prisma.order.delete({ where: { id } });
+    await audit(desk, "Deleted an order", order.reference);
+  }
+  redirect("/admin?section=orders&deleted=1");
 }

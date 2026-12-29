@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { changeAdminPassword, deleteLead, removeMedia, saveMedia, saveSiteContent, signOutAdmin, signOutOtherDesks, updateLead } from "@/lib/admin-actions";
-import { applicationSearch, queryOf, rideSearch, telHref, userSearch } from "@/lib/admin-queries";
+import { changeAdminPassword, deleteLead, deleteOrder, removeMedia, saveMedia, saveOrder, saveSiteContent, signOutAdmin, signOutOtherDesks, toggleBlock, updateLead } from "@/lib/admin-actions";
+import { applicationSearch, orderSearch, queryOf, rideSearch, telHref, userSearch } from "@/lib/admin-queries";
 import { deviceLabel } from "@/lib/audit";
 import { ensureAdmin, requireSessionLookup } from "@/lib/auth";
 import { getSiteContent } from "@/lib/content";
-import { isStatus, NOTE_MAX, statusesFor, statusInfo, type LeadKind } from "@/lib/leads";
+import { isOrderStatus, isStatus, NOTE_MAX, ORDER_BATTERIES, ORDER_MODELS, ORDER_STATUSES, orderStatus, statusesFor, statusInfo, toIstInput, type LeadKind } from "@/lib/leads";
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@prisma/client";
 import { CONTENT_FIELDS, CONTENT_GROUPS, MEDIA_SLOTS, PHOTO_GROUPS, type ContentKey } from "@/lib/site-copy";
@@ -14,13 +14,13 @@ import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/uploads";
 import { MAX_DIRECT_BYTES, MAX_DIRECT_LABEL, storageEnabled } from "@/lib/storage";
 import { whatsappLink } from "@/lib/whatsapp";
 import "./admin.css";
-import { ConfirmSubmit, IssueLogin, PhotoPicker, SubmitButton } from "@/components/admin-controls";
+import { ConfirmSubmit, IssueLogin, PhotoPicker, StaffForm, SubmitButton } from "@/components/admin-controls";
 import { ModelsPanel } from "./models-panel";
 
 export const metadata: Metadata = { title: "MRIGA — Admin", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-const SECTIONS = ["overview", "logins", "customers", "retailers", "rides", "applications", "models", "website", "photos", "settings"] as const;
+const SECTIONS = ["overview", "logins", "customers", "retailers", "rides", "applications", "orders", "models", "website", "photos", "settings"] as const;
 type Section = (typeof SECTIONS)[number];
 
 const COPY: Record<Section, { kicker: string; title: string; note: string }> = {
@@ -30,10 +30,11 @@ const COPY: Record<Section, { kicker: string; title: string; note: string }> = {
   retailers: { kicker: "People", title: "Retailers", note: "Accounts created on the retailer login. Separate from customers." },
   rides: { kicker: "Forms", title: "Test rides", note: "Reservations sent from the booking form." },
   applications: { kicker: "Forms", title: "Dealer enquiries", note: "People who want to sell MRIGA: name, location, phone, and the model they want." },
+  orders: { kicker: "Sales", title: "Orders", note: "Scooters booked or handed over at the showroom. An order whose phone matches a customer account shows on their My account page." },
   models: { kicker: "Content", title: "Models", note: "Photos, text, highlights and specifications for MIRA, RIVA and VIRA. Every save shows on the site and in the PDF catalogue at once." },
   website: { kicker: "Content", title: "Website text", note: "Showroom details and page introductions. Each block saves on its own. Model text and prices are in Models." },
   photos: { kicker: "Content", title: "Photos", note: "Logo, founder portraits, MIRA moments and MIRA every-angle photos. Model colour photos are in Models." },
-  settings: { kicker: "Desk", title: "Desk account", note: "Your desk password and where the desk is signed in." },
+  settings: { kicker: "Desk", title: "Desk and staff", note: "Your desk password, staff logins, where the desk is signed in, and a log of every change made on the desk." },
 };
 
 const PATH_LABELS: Record<string, string> = {
@@ -125,7 +126,7 @@ async function loadActivity(section: Section, monthAgo: Date): Promise<ActivityR
 const PAGE_SIZE = 50;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-type Params = { section?: string; saved?: string; page?: string; q?: string; who?: string; status?: string; sort?: string; block?: string; slot?: string; t?: string; lead?: string; updated?: string; deleted?: string; model?: string; field?: string; n?: string };
+type Params = { section?: string; saved?: string; page?: string; q?: string; who?: string; status?: string; sort?: string; block?: string; slot?: string; t?: string; lead?: string; updated?: string; deleted?: string; model?: string; field?: string; n?: string; linked?: string };
 
 function pageOf(value: string | undefined) {
   const page = Number(value);
@@ -143,6 +144,11 @@ function when(date: Date) {
 // "5 min ago" for recent rows, a short date for older ones. The full time is in the tooltip.
 function relative(date: Date, now = Date.now()) {
   const seconds = Math.round((now - date.getTime()) / 1000);
+  if (seconds < -60) {
+    // A time still to come, such as when a session ends.
+    const ahead = Math.round(-seconds / 60);
+    return ahead < 60 ? `in ${ahead} min` : ahead < 24 * 60 ? `in ${Math.round(ahead / 60)} h` : `in ${Math.round(ahead / 1440)} days`;
+  }
   if (seconds < 60) return "Just now";
   const minutes = Math.round(seconds / 60);
   if (minutes < 60) return `${minutes} min ago`;
@@ -209,7 +215,7 @@ const FIELD_HINTS: Record<string, string> = {
   whatsapp: "Country code + number, digits only, e.g. 917303042004. Used by every WhatsApp button on the site.",
 };
 
-const accountSelect = { id: true, createdAt: true, lastLoginAt: true, name: true, email: true, phone: true, _count: { select: { logins: { where: { success: true } } } } } as const;
+const accountSelect = { id: true, createdAt: true, lastLoginAt: true, disabledAt: true, name: true, email: true, phone: true, _count: { select: { logins: { where: { success: true } } } } } as const;
 const loginSelect = { id: true, createdAt: true, role: true, method: true, success: true, identifier: true, ip: true, userAgent: true, user: { select: { name: true } } } as const;
 
 export default async function Page({ searchParams }: { searchParams: Promise<Params> }) {
@@ -231,7 +237,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
   const loginRole: LoginRole = LOGIN_ROLES.includes(params.who as LoginRole) ? (params.who as LoginRole) : "all";
   const failedOnly = params.status === "failed";
   const leadKind: LeadKind | null = section === "rides" ? "ride" : section === "applications" ? "dealer" : null;
-  const lead = leadKind && isStatus(leadKind, params.lead) ? params.lead : null;
+  const lead = leadKind && isStatus(leadKind, params.lead) ? params.lead : section === "orders" && isOrderStatus(params.lead) ? params.lead : null;
   // Where a lead form sends the admin back to after saving: the same list, filter, and page.
   const listUrl = `/admin?${new URLSearchParams({ section, ...(q ? { q } : {}), ...(lead ? { lead } : {}), ...(page > 1 ? { page: String(page) } : {}) })}`;
   const accountSort: AccountSort = ACCOUNT_SORTS.some((option) => option.id === params.sort) ? (params.sort as AccountSort) : "new";
@@ -239,11 +245,20 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
 
   const photoSlots = MEDIA_SLOTS.filter((slot) => PHOTO_GROUPS.some((group) => group.id === slot.group)).map((slot) => slot.id);
   const now = new Date();
-  const [userGroups, freshUserGroups, rideGroups, applicationGroups, overview, logins, accounts, rides, applications, content, activity, photoAssets, desk] = await Promise.all([
+  const ownerEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase() || null;
+  const owner = Boolean(ownerEmail && session.user.email === ownerEmail);
+  const [userGroups, freshUserGroups, rideGroups, applicationGroups, orderGroups, orders, overview, logins, accounts, rides, applications, content, activity, photoAssets, desk] = await Promise.all([
     prisma.user.groupBy({ by: ["role"], _count: { _all: true } }),
     prisma.user.groupBy({ by: ["role"], where: { createdAt: { gte: dayAgo } }, _count: { _all: true } }),
     prisma.testRide.groupBy({ by: ["status"], _count: { _all: true } }),
     prisma.dealerApplication.groupBy({ by: ["status"], _count: { _all: true } }),
+    prisma.order.groupBy({ by: ["status"], _count: { _all: true } }),
+    section === "orders"
+      ? prisma.$transaction([
+          prisma.order.count({ where: orderSearch(q, lead) }),
+          prisma.order.findMany({ where: orderSearch(q, lead), orderBy: { createdAt: "desc" }, skip, take: PAGE_SIZE, include: { user: { select: { name: true, role: true } } } }),
+        ])
+      : null,
     section === "overview"
       ? Promise.all([
           prisma.user.count({ where: { role: { not: "ADMIN" }, sessions: { some: { expiresAt: { gt: now } } } } }),
@@ -305,6 +320,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
       ? Promise.all([
           prisma.session.findMany({ where: { userId: session.user.id, expiresAt: { gt: now } }, orderBy: { createdAt: "desc" }, select: { id: true, createdAt: true, expiresAt: true } }),
           prisma.loginEvent.findMany({ where: { role: "ADMIN" }, orderBy: { createdAt: "desc" }, take: 10, select: loginSelect }),
+          prisma.user.findMany({ where: { role: "ADMIN" }, orderBy: { createdAt: "asc" }, select: { id: true, name: true, email: true, lastLoginAt: true, disabledAt: true, createdAt: true } }),
+          prisma.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 100 }),
         ])
       : null,
   ]);
@@ -316,6 +333,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
   const uploadedPhotos = new Map((photoAssets ?? []).map((row) => [row.slot, row.updatedAt]));
   const rideByStatus = countByStatus(rideGroups);
   const applicationByStatus = countByStatus(applicationGroups);
+  const orderByStatus = countByStatus(orderGroups);
   const rideCount = rideByStatus.all;
   const applicationCount = applicationByStatus.all;
   const newLeads = (rideByStatus.NEW ?? 0) + (applicationByStatus.NEW ?? 0);
@@ -325,8 +343,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
     { label: "Desk", items: [{ id: "overview" as const, label: "Overview", count: undefined }] },
     { label: "People", items: [{ id: "logins" as const, label: "Login history", count: undefined }, { id: "customers" as const, label: "Customers", count: customers, fresh: newCustomers, freshLabel: "joined in the last 24 hours" }, { id: "retailers" as const, label: "Retailers", count: retailers, fresh: newRetailers, freshLabel: "joined in the last 24 hours" }] },
     { label: "Forms", items: [{ id: "rides" as const, label: "Test rides", count: rideCount, fresh: rideByStatus.NEW ?? 0, freshLabel: "new, not contacted yet" }, { id: "applications" as const, label: "Dealer enquiries", count: applicationCount, fresh: applicationByStatus.NEW ?? 0, freshLabel: "new, not contacted yet" }] },
+    { label: "Sales", items: [{ id: "orders" as const, label: "Orders", count: orderByStatus.all, fresh: orderByStatus.BOOKED ?? 0, freshLabel: "booked, not delivered yet", freshTag: "booked" }] },
     { label: "Content", items: [{ id: "models" as const, label: "Models", count: 3 }, { id: "website" as const, label: "Website text", count: undefined }, { id: "photos" as const, label: "Photos", count: photoSlots.length }] },
-    { label: "Account", items: [{ id: "settings" as const, label: "Desk account", count: undefined }] },
+    { label: "Account", items: [{ id: "settings" as const, label: "Desk and staff", count: undefined }] },
   ];
   const matching = q ? ` matching "${q}"` : "";
   const loginFilters = { ...(loginRole !== "all" ? { who: loginRole } : {}), ...(failedOnly ? { status: "failed" } : {}) };
@@ -352,7 +371,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
                 <Link key={item.id} href={`/admin?section=${item.id}`} className={section === item.id ? "on" : undefined} aria-current={section === item.id ? "page" : undefined}>
                   {item.label}
                   {"fresh" in item && (item.fresh ?? 0) > 0
-                    ? <em className="hot" title={`${item.fresh} ${item.freshLabel} · ${item.count} total`}><span className="sr-only">{item.fresh} {item.freshLabel}, </span>{item.fresh} new</em>
+                    ? <em className="hot" title={`${item.fresh} ${item.freshLabel} · ${item.count} total`}><span className="sr-only">{item.fresh} {item.freshLabel}, </span>{item.fresh} {"freshTag" in item ? item.freshTag : "new"}</em>
                     : item.count !== undefined ? <em>{item.count}</em> : null}
                 </Link>
               ))}
@@ -450,7 +469,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
             </div>
             <SearchBar section={section} q={q} placeholder="Name, email, or phone" extra={sortFilter} />
             <ExportLink kind={section === "customers" ? "customers" : "retailers"} q={q} total={accounts[0]} />
-            <AccountTable freshSince={dayAgo} rows={accounts[1]} empty={q ? "No accounts match that search." : people === "MEMBER" ? "No customer accounts yet." : "No retailer accounts yet. Create one from an approved enquiry in Dealer enquiries."} />
+            {params.saved === "blocked" ? <p className="desk-note" role="status">Account blocked. It was signed out everywhere and cannot sign in until unblocked.</p> : params.saved === "unblocked" ? <p className="desk-note" role="status">Account unblocked. It can sign in again.</p> : null}
+            <AccountTable back={listUrl} freshSince={dayAgo} rows={accounts[1]} empty={q ? "No accounts match that search." : people === "MEMBER" ? "No customer accounts yet." : "No retailer accounts yet. Create one from an approved enquiry in Dealer enquiries."} />
             <Pager section={section} q={q} page={page} total={accounts[0]} extra={sortFilter} />
             <h3 className="desk-sub">Time and clicks · last 30 days</h3>
             <ActivityTable rows={activity} role={people} />
@@ -478,7 +498,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
                         <td data-label="Model">{ride.model}</td>
                         <td data-label="Preferred date">{ride.date || "—"}</td>
                         <td data-label="Account">{ride.user ? <>{ride.user.name}<br /><small>{ROLE_LABEL[ride.user.role] ?? ride.user.role} · {ride.user.email || ride.user.phone}</small></> : "Guest"}</td>
-                        <td data-label="Follow-up"><LeadForm kind="ride" id={ride.id} status={ride.status} note={ride.adminNote} statusAt={ride.statusAt} back={listUrl} saved={params.updated === ride.id} /></td>
+                        <td data-label="Follow-up"><LeadForm kind="ride" id={ride.id} status={ride.status} note={ride.adminNote} statusAt={ride.statusAt} confirmedAt={ride.confirmedAt} back={listUrl} saved={params.updated === ride.id} /></td>
                       </tr>
                     ))}
                   </tbody>
@@ -558,6 +578,79 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
           </div>
         ) : null}
 
+        {orders ? (
+          <div className="desk-stack">
+            <section className="desk-panel" id="new-order">
+              <h2>Record a sale</h2>
+              <p>Add it when a scooter is booked or handed over at the showroom. If the mobile number matches a customer account, the order shows on their My account page.</p>
+              {params.saved && ORDER_NOTES[params.saved] ? (
+                <p className={ORDER_NOTES[params.saved].bad ? "desk-note bad" : "desk-note"} role={ORDER_NOTES[params.saved].bad ? "alert" : "status"}>
+                  {ORDER_NOTES[params.saved].text}{params.saved === "order-new" ? (params.linked ? " Linked to their account." : " No account has this number, so it is kept on the desk only.") : ""}
+                </p>
+              ) : null}
+              <form className="form" action={saveOrder}>
+                <div className="field-grid order-grid">
+                  <div className="fld"><label htmlFor="o-name">Customer name</label><input id="o-name" name="name" className="plain-in" required minLength={2} maxLength={80} autoComplete="off" /></div>
+                  <div className="fld"><label htmlFor="o-phone">Mobile</label><input id="o-phone" name="phone" className="plain-in" required inputMode="tel" maxLength={16} autoComplete="off" /></div>
+                  <div className="fld"><label htmlFor="o-model">Model</label><select id="o-model" name="model" className="plain-in" defaultValue="MIRA">{ORDER_MODELS.map((model) => <option key={model} value={model}>{model}</option>)}</select></div>
+                  <div className="fld"><label htmlFor="o-colour">Colour</label><input id="o-colour" name="colour" className="plain-in" maxLength={40} placeholder="e.g. Barbie Blush" /></div>
+                  <div className="fld"><label htmlFor="o-battery">Battery</label><select id="o-battery" name="battery" className="plain-in" defaultValue="Lithium">{ORDER_BATTERIES.map((battery) => <option key={battery} value={battery}>{battery}</option>)}</select></div>
+                  <div className="fld"><label htmlFor="o-amount">Price (₹)</label><input id="o-amount" name="amount" className="plain-in" inputMode="numeric" maxLength={9} placeholder="75000" /></div>
+                  <div className="fld"><label htmlFor="o-status">Status</label><select id="o-status" name="status" className="plain-in" defaultValue="BOOKED">{ORDER_STATUSES.map((status) => <option key={status.id} value={status.id}>{status.label}</option>)}</select></div>
+                  <div className="fld wide"><label htmlFor="o-note">Note</label><input id="o-note" name="note" className="plain-in" maxLength={NOTE_MAX} placeholder="e.g. delivery on Saturday, paid in full" /></div>
+                </div>
+                <SubmitButton className="btn btn-p" pending="Saving…">Save sale</SubmitButton>
+              </form>
+            </section>
+            <section className="desk-panel">
+              <h2>{orders[0]} {orders[0] === 1 ? "order" : "orders"}{matching}</h2>
+              <div className="desk-chips" aria-label="Filter by status">
+                <Link className={lead ? undefined : "on"} aria-current={lead ? undefined : "true"} href={`/admin?${new URLSearchParams({ section, ...(q ? { q } : {}) })}`}>All <span>{orderByStatus.all}</span></Link>
+                {ORDER_STATUSES.map((status) => (
+                  <Link key={status.id} className={lead === status.id ? "on" : undefined} aria-current={lead === status.id ? "true" : undefined} href={`/admin?${new URLSearchParams({ section, ...(q ? { q } : {}), lead: status.id })}`}>{status.label} <span>{orderByStatus[status.id] ?? 0}</span></Link>
+                ))}
+              </div>
+              <SearchBar section={section} q={q} placeholder="Reference, name, phone, or model" extra={lead ? { lead } : {}} />
+              {params.deleted ? <p className="desk-note" role="status">Order deleted.</p> : null}
+              {orders[1].length === 0 ? <Empty>{q ? "No orders match that search." : "No orders yet. Record the first sale above."}</Empty> : (
+                <div className="desk-table">
+                  <table className="admin-table cards">
+                    <thead><tr><th>Booked</th><th>Customer</th><th>Scooter</th><th>Price</th><th>Account</th><th>Status</th></tr></thead>
+                    <tbody>
+                      {orders[1].map((order) => (
+                        <tr key={order.id} id={`order-${order.id}`} className={params.updated === order.id ? "just-saved" : undefined}>
+                          <td data-label="Booked"><Ago date={order.createdAt} /><br /><small>{order.reference}</small></td>
+                          <td data-label="Customer"><b>{order.name}</b><br /><PhoneLinks phone={order.phone} message={`Hi ${order.name.split(" ")[0]}, this is MRIGA about your ${order.model} (${order.reference}).`} /></td>
+                          <td data-label="Scooter"><b>{order.model}</b><br /><small>{[order.colour, order.battery].filter(Boolean).join(" · ") || "—"}</small></td>
+                          <td data-label="Price">{rupees(order.amount)}</td>
+                          <td data-label="Account">{order.user ? <>{order.user.name}<br /><small>{ROLE_LABEL[order.user.role] ?? order.user.role}</small></> : <small>No account</small>}</td>
+                          <td data-label="Status">
+                            <form className="lead-form" action={saveOrder}>
+                              <input type="hidden" name="id" value={order.id} />
+                              <label className="sr-only" htmlFor={`ostatus-${order.id}`}>Order status</label>
+                              <select id={`ostatus-${order.id}`} name="status" className="plain-in" defaultValue={order.status}>
+                                {ORDER_STATUSES.map((status) => <option key={status.id} value={status.id}>{status.label}</option>)}
+                              </select>
+                              <label className="sr-only" htmlFor={`onote-${order.id}`}>Note</label>
+                              <textarea id={`onote-${order.id}`} name="note" className="plain-in" rows={2} maxLength={NOTE_MAX} defaultValue={order.adminNote ?? ""} placeholder="Note" />
+                              <div className="lead-form-foot">
+                                <SubmitButton className="btn btn-g btn-sm" pending="Saving…">Save</SubmitButton>
+                                {params.updated === order.id ? <span className="lead-saved" role="status">Saved</span> : order.deliveredAt ? <small>Delivered <Ago date={order.deliveredAt} /></small> : <small><span className={`desk-pill ${orderStatus(order.status).tone}`}>{orderStatus(order.status).label}</span></small>}
+                                <ConfirmSubmit className="lead-delete" formAction={deleteOrder} pending="Deleting…" message={`Delete order ${order.reference}? Use this only for a mistake. It cannot be undone.`}>Delete</ConfirmSubmit>
+                              </div>
+                            </form>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              <Pager section={section} q={q} page={page} total={orders[0]} extra={lead ? { lead } : {}} />
+            </section>
+          </div>
+        ) : null}
+
         {section === "models" ? <ModelsPanel query={params} /> : null}
 
         {desk ? (
@@ -592,6 +685,47 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
               ) : null}
               <h3 className="desk-sub">Recent desk sign-ins</h3>
               <LoginTable rows={desk[1]} empty="No desk sign-ins recorded yet." />
+            </section>
+            <section className="desk-panel" id="staff">
+              <h2>Staff logins</h2>
+              <p>Everyone who works on the desk gets their own login, so the activity log below shows who changed what. {owner ? "Only you, the owner, can add or block staff." : "Only the owner's account can add or block staff."}</p>
+              {params.saved === "blocked" ? <p className="desk-note" role="status">Staff login blocked and signed out everywhere.</p> : params.saved === "unblocked" ? <p className="desk-note" role="status">Staff login unblocked.</p> : null}
+              <ul className="desk-sessions">
+                {desk[2].map((person) => {
+                  const isOwnerRow = Boolean(ownerEmail && person.email === ownerEmail);
+                  return (
+                    <li key={person.id} className="staff-row">
+                      <b>{person.name}</b>
+                      <span>{person.email}</span>
+                      <span>{person.lastLoginAt ? <>Last sign-in <Ago date={person.lastLoginAt} /></> : "Never signed in"}</span>
+                      {isOwnerRow ? <span className="desk-pill ok">Owner</span> : person.disabledAt ? <span className="desk-pill off">Blocked</span> : <span className="desk-pill wait">Staff</span>}
+                      {owner && !isOwnerRow ? <BlockButton id={person.id} name={person.name} blocked={Boolean(person.disabledAt)} back="/admin?section=settings#staff" /> : null}
+                    </li>
+                  );
+                })}
+              </ul>
+              {owner ? (<><h3 className="desk-sub">Add a staff login</h3><StaffForm /></>) : null}
+            </section>
+            <section className="desk-panel" id="activity">
+              <h2>Desk activity</h2>
+              <p>The last 100 changes made on the desk: lead updates, sales, photos, text, logins given out and accounts blocked.</p>
+              {desk[3].length === 0 ? <Empty>No changes recorded yet. They appear here from now on.</Empty> : (
+                <div className="desk-table">
+                  <table className="admin-table cards">
+                    <thead><tr><th>When</th><th>Who</th><th>What</th><th>On</th></tr></thead>
+                    <tbody>
+                      {desk[3].map((row) => (
+                        <tr key={row.id}>
+                          <td data-label="When"><Ago date={row.createdAt} /></td>
+                          <td data-label="Who"><b>{row.actorName}</b></td>
+                          <td data-label="What">{row.action}</td>
+                          <td data-label="On">{row.target || "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </section>
           </div>
         ) : null}
@@ -760,22 +894,23 @@ function LoginTable({ rows, empty }: { rows: LoginRow[]; empty: string }) {
   );
 }
 
-function AccountTable({ rows, empty, freshSince }: { freshSince: Date; rows: { id: string; createdAt: Date; lastLoginAt: Date | null; name: string; email: string | null; phone: string | null; _count: { logins: number } }[]; empty: string }) {
+function AccountTable({ rows, empty, freshSince, back }: { back: string; freshSince: Date; rows: { id: string; createdAt: Date; lastLoginAt: Date | null; disabledAt: Date | null; name: string; email: string | null; phone: string | null; _count: { logins: number } }[]; empty: string }) {
   if (rows.length === 0) return <Empty>{empty}</Empty>;
   return (
     <div className="desk-table">
       <table className="admin-table cards">
-        <thead><tr><th>Joined</th><th>Name</th><th>Email</th><th>Phone</th><th>Last login</th><th>Logins</th><th>Password</th></tr></thead>
+        <thead><tr><th>Joined</th><th>Name</th><th>Email</th><th>Phone</th><th>Last login</th><th>Logins</th><th>Password</th><th>Access</th></tr></thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.id}>
+            <tr key={row.id} className={row.disabledAt ? "is-blocked" : undefined}>
               <td data-label="Joined"><Ago date={row.createdAt} />{row.createdAt >= freshSince ? <><br /><span className="desk-pill new">New</span></> : null}</td>
-              <td data-label="Name"><b>{row.name}</b></td>
+              <td data-label="Name"><b>{row.name}</b>{row.disabledAt ? <><br /><span className="desk-pill off">Blocked</span></> : null}</td>
               <td data-label="Email">{row.email || "—"}</td>
               <td data-label="Phone">{row.phone || "—"}</td>
               <td data-label="Last login">{row.lastLoginAt ? <Ago date={row.lastLoginAt} /> : "Never"}</td>
               <td data-label="Logins">{row._count.logins}</td>
               <td data-label="Password"><IssueLogin id={row.id} mode="reset" label="Reset password" confirm={`Give ${row.name} a new temporary password? Their current password stops working and they are signed out everywhere.`} /></td>
+              <td data-label="Access"><BlockButton id={row.id} name={row.name} blocked={Boolean(row.disabledAt)} back={back} /></td>
             </tr>
           ))}
         </tbody>
@@ -840,7 +975,7 @@ function StatusChips({ kind, section, q, active, counts }: { kind: LeadKind; sec
   );
 }
 
-function LeadForm({ kind, id, status, note, statusAt, back, saved }: { kind: LeadKind; id: string; status: string; note: string | null; statusAt: Date | null; back: string; saved: boolean }) {
+function LeadForm({ kind, id, status, note, statusAt, confirmedAt = null, back, saved }: { kind: LeadKind; id: string; status: string; note: string | null; statusAt: Date | null; confirmedAt?: Date | null; back: string; saved: boolean }) {
   return (
     <form className="lead-form" action={updateLead}>
       <input type="hidden" name="kind" value={kind} />
@@ -850,6 +985,13 @@ function LeadForm({ kind, id, status, note, statusAt, back, saved }: { kind: Lea
       <select id={`status-${id}`} name="status" className="plain-in" defaultValue={status}>
         {statusesFor(kind).map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
       </select>
+      {kind === "ride" ? (
+        <div className="lead-time">
+          <label htmlFor={`time-${id}`}>Ride time fixed with the customer</label>
+          <input id={`time-${id}`} name="confirmed" type="datetime-local" className="plain-in" defaultValue={toIstInput(confirmedAt)} />
+          <small>India time. Shows on their My account page.</small>
+        </div>
+      ) : null}
       <label className="sr-only" htmlFor={`note-${id}`}>Note</label>
       <textarea id={`note-${id}`} name="note" className="plain-in" rows={2} maxLength={NOTE_MAX} defaultValue={note ?? ""} placeholder="Note, e.g. call back Monday" />
       <div className="lead-form-foot">
@@ -894,3 +1036,27 @@ function ExportLink({ kind, q, lead, total }: { kind: "rides" | "applications" |
     </div>
   );
 }
+
+// Blocks or unblocks an account (toggleBlock). Blocking asks first, unblocking does not.
+function BlockButton({ id, name, blocked, back }: { id: string; name: string; blocked: boolean; back: string }) {
+  return (
+    <form action={toggleBlock}>
+      <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="back" value={back} />
+      {blocked
+        ? <SubmitButton className="btn btn-g btn-sm" pending="Unblocking…">Unblock</SubmitButton>
+        : <ConfirmSubmit className="btn btn-l btn-sm block-btn" pending="Blocking…" message={`Block ${name}? They are signed out everywhere and cannot sign in until you unblock them.`}>Block</ConfirmSubmit>}
+    </form>
+  );
+}
+
+function rupees(amount: number | null) {
+  return amount === null ? "—" : `₹${amount.toLocaleString("en-IN")}`;
+}
+
+const ORDER_NOTES: Record<string, { text: string; bad?: boolean }> = {
+  "order-new": { text: "Sale saved." },
+  "order-name": { text: "Enter the customer's name.", bad: true },
+  "order-phone": { text: "Enter a 10-digit mobile number.", bad: true },
+  "order-error": { text: "Could not save. Check the details and try again.", bad: true },
+};

@@ -175,6 +175,10 @@ export async function signIn(form: FormData) {
       await recordLogin({ ...attempt, userId: user?.role === expected ? user.id : null, success: false });
       return { ok: false as const, error: NO_MATCH };
     }
+    if (user.disabledAt) {
+      await recordLogin({ ...attempt, userId: user.id, success: false });
+      return { ok: false as const, error: "This account is blocked. Message MRIGA on WhatsApp for help." };
+    }
     await clearLimit(accountKey);
     // Admin sessions are short and never "remembered".
     const days = expected === "ADMIN" ? 0.5 : parsed.data.remember === "on" ? CUSTOMER_SESSION_DAYS : 1;

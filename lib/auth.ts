@@ -31,7 +31,7 @@ function cookieOptions(maxAge: number) {
 }
 
 // Never select passwordHash into a session: callers only need who and what role.
-const sessionUser = { id: true, name: true, email: true, phone: true, role: true } as const;
+const sessionUser = { id: true, name: true, email: true, phone: true, role: true, disabledAt: true } as const;
 
 // Customers and retailers stay signed in for 30 days, renewed while they keep visiting
 // (see renewSession). The desk's sessions are short and never renewed.
@@ -69,7 +69,8 @@ const lookupSession = cache(async (): Promise<Lookup> => {
     }
   }
   if (!session) return { status: "none" };
-  if (session.expiresAt < new Date()) {
+  // An expired session, or one whose account the desk has blocked, counts as signed out.
+  if (session.expiresAt < new Date() || session.user.disabledAt) {
     await prisma.session.delete({ where: { id: session.id } }).catch(() => undefined);
     return { status: "none" };
   }
