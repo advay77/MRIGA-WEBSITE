@@ -16,11 +16,12 @@ import { whatsappLink } from "@/lib/whatsapp";
 import "./admin.css";
 import { ConfirmSubmit, IssueLogin, PhotoPicker, StaffForm, SubmitButton } from "@/components/admin-controls";
 import { ModelsPanel } from "./models-panel";
+import { AccessoriesPanel } from "./accessories-panel";
 
 export const metadata: Metadata = { title: "MRIGA — Admin", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-const SECTIONS = ["overview", "logins", "customers", "retailers", "rides", "applications", "orders", "models", "website", "photos", "settings"] as const;
+const SECTIONS = ["overview", "logins", "customers", "retailers", "rides", "applications", "orders", "models", "accessories", "website", "photos", "settings"] as const;
 type Section = (typeof SECTIONS)[number];
 
 const COPY: Record<Section, { kicker: string; title: string; note: string }> = {
@@ -32,6 +33,7 @@ const COPY: Record<Section, { kicker: string; title: string; note: string }> = {
   applications: { kicker: "Forms", title: "Dealer enquiries", note: "People who want to sell MRIGA: name, location, phone, and the model they want." },
   orders: { kicker: "Sales", title: "Orders", note: "Scooters booked or handed over at the showroom. An order whose phone matches a customer account shows on their My account page." },
   models: { kicker: "Content", title: "Models", note: "Photos, text, highlights and specifications for MIRA, RIVA and VIRA. Every save shows on the site and in the PDF catalogue at once." },
+  accessories: { kicker: "Content", title: "Accessories", note: "Bags, keychains and more on the MIRA, RIVA and VIRA pages. Add, edit, reorder, hide or delete them, and change their photos." },
   website: { kicker: "Content", title: "Website text", note: "Showroom details and page introductions. Each block saves on its own. Model text and prices are in Models." },
   photos: { kicker: "Content", title: "Photos", note: "Logo, founder portraits, MIRA moments and MIRA every-angle photos. Model colour photos are in Models." },
   settings: { kicker: "Desk", title: "Desk and staff", note: "Your desk password, staff logins, where the desk is signed in, and a log of every change made on the desk." },
@@ -126,7 +128,7 @@ async function loadActivity(section: Section, monthAgo: Date): Promise<ActivityR
 const PAGE_SIZE = 50;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-type Params = { section?: string; saved?: string; page?: string; q?: string; who?: string; status?: string; sort?: string; block?: string; slot?: string; t?: string; lead?: string; updated?: string; deleted?: string; model?: string; field?: string; n?: string; linked?: string };
+type Params = { section?: string; saved?: string; page?: string; q?: string; who?: string; status?: string; sort?: string; block?: string; slot?: string; t?: string; lead?: string; updated?: string; deleted?: string; model?: string; field?: string; n?: string; linked?: string; item?: string; show?: string };
 
 function pageOf(value: string | undefined) {
   const page = Number(value);
@@ -243,6 +245,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
   const accountSort: AccountSort = ACCOUNT_SORTS.some((option) => option.id === params.sort) ? (params.sort as AccountSort) : "new";
   const sortFilter: Record<string, string> = accountSort !== "new" ? { sort: accountSort } : {};
 
+  const accessoryCount = await prisma.accessory.count();
   const photoSlots = MEDIA_SLOTS.filter((slot) => PHOTO_GROUPS.some((group) => group.id === slot.group)).map((slot) => slot.id);
   const now = new Date();
   const ownerEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase() || null;
@@ -344,7 +347,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
     { label: "People", items: [{ id: "logins" as const, label: "Login history", count: undefined }, { id: "customers" as const, label: "Customers", count: customers, fresh: newCustomers, freshLabel: "joined in the last 24 hours" }, { id: "retailers" as const, label: "Retailers", count: retailers, fresh: newRetailers, freshLabel: "joined in the last 24 hours" }] },
     { label: "Forms", items: [{ id: "rides" as const, label: "Test rides", count: rideCount, fresh: rideByStatus.NEW ?? 0, freshLabel: "new, not contacted yet" }, { id: "applications" as const, label: "Dealer enquiries", count: applicationCount, fresh: applicationByStatus.NEW ?? 0, freshLabel: "new, not contacted yet" }] },
     { label: "Sales", items: [{ id: "orders" as const, label: "Orders", count: orderByStatus.all, fresh: orderByStatus.BOOKED ?? 0, freshLabel: "booked, not delivered yet", freshTag: "booked" }] },
-    { label: "Content", items: [{ id: "models" as const, label: "Models", count: 3 }, { id: "website" as const, label: "Website text", count: undefined }, { id: "photos" as const, label: "Photos", count: photoSlots.length }] },
+    { label: "Content", items: [{ id: "models" as const, label: "Models", count: 3 }, { id: "accessories" as const, label: "Accessories", count: accessoryCount }, { id: "website" as const, label: "Website text", count: undefined }, { id: "photos" as const, label: "Photos", count: photoSlots.length }] },
     { label: "Account", items: [{ id: "settings" as const, label: "Desk and staff", count: undefined }] },
   ];
   const matching = q ? ` matching "${q}"` : "";
@@ -652,6 +655,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
         ) : null}
 
         {section === "models" ? <ModelsPanel query={params} /> : null}
+        {section === "accessories" ? <AccessoriesPanel query={params} /> : null}
 
         {desk ? (
           <div className="desk-stack">

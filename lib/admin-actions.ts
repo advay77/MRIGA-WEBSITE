@@ -6,7 +6,8 @@ import { clearSession, getSession } from "@/lib/auth";
 import { SITE_CONTENT_TAG } from "@/lib/content";
 import { prisma } from "@/lib/db";
 import { clearLimit, hit, sameOrigin } from "@/lib/guards";
-import { ACCESSORY_ICON_IDS, ACCESSORY_ROWS, accessoryKey, accessoryListSchema } from "@/lib/accessories";
+import { ACCESSORY_LIMITS, isAccessoryCategory, parseAccessorySlot, photoSlotOf, uploadedPhoto } from "@/lib/accessories";
+import { MODEL_IDS } from "@/lib/specs";
 import { randomInt } from "crypto";
 import { Prisma } from "@prisma/client";
 import { hashPassword, verifyPassword } from "@/lib/password";
@@ -82,16 +83,35 @@ export async function saveSiteContent(form: FormData) {
 
 // Where the desk returns after a photo change: the model's page for model and accessory
 // photos, the Photos section for the rest.
-function slotHome(group: string) {
-  const model = group.startsWith("acc-") ? group.slice(4) : group;
-  return isModelId(model) ? `/admin?section=models&model=${model}` : "/admin?section=photos";
+function slotHome(group: string, slotId = "") {
+  const accessory = parseAccessorySlot(slotId);
+  if (accessory) return `/admin?section=accessories&item=${accessory.id}`;
+  return isModelId(group) ? `/admin?section=models&model=${group}` : "/admin?section=photos";
+}
+
+// After an accessory photo upload: put the photo on its accessory (same slot = same place in
+// the list). If the accessory was deleted meanwhile, the stray upload is removed.
+async function attachAccessoryPhoto(slotId: string) {
+  const accessory = parseAccessorySlot(slotId);
+  if (!accessory) return;
+  const item = await prisma.accessory.findUnique({ where: { id: accessory.id }, select: { photos: true } });
+  if (!item) {
+    const stray = await prisma.mediaAsset.findUnique({ where: { slot: slotId }, select: { path: true } });
+    await prisma.mediaAsset.deleteMany({ where: { slot: slotId } });
+    if (stray?.path) await removeObjects([stray.path]);
+    return;
+  }
+  const fresh = uploadedPhoto(slotId);
+  const at = item.photos.findIndex((photo) => photoSlotOf(photo) === slotId);
+  const photos = at >= 0 ? item.photos.map((photo, index) => (index === at ? fresh : photo)) : [...item.photos, fresh].slice(0, ACCESSORY_LIMITS.photos);
+  await prisma.accessory.update({ where: { id: accessory.id }, data: { photos } });
 }
 
 export async function saveMedia(form: FormData) {
   const desk = await requireAdmin();
   if (!desk) redirect("/admin/login");
   const slot = mediaSlot(String(form.get("slot") || ""));
-  const home = slot ? slotHome(slot.group) : "/admin?section=photos";
+  const home = slot ? slotHome(slot.group, slot.id) : "/admin?section=photos";
   const failed = slot ? `${home}&saved=photo-error&slot=${slot.id}#photo-${slot.id}` : "/admin?section=photos&saved=photo-error";
   const file = form.get("file");
   if (!slot || !(file instanceof File) || file.size < 1 || file.size > MAX_UPLOAD_BYTES) {
@@ -107,6 +127,7 @@ export async function saveMedia(form: FormData) {
     update: { filename, mime, bytes, size: file.size, path: null, width: null, height: null },
   });
   if (before?.path) await removeObjects([before.path]);
+  await attachAccessoryPhoto(slot.id);
   updateTag(SITE_CONTENT_TAG);
   await audit(desk, "Uploaded a photo", slot.label);
   redirect(`${home}&saved=${slot.id}&t=${Date.now()}#photo-${slot.id}`);
@@ -119,7 +140,7 @@ export async function commitMedia(input: { slot: string; path: string; name: str
   if (!desk) redirect("/admin/login");
   const slot = mediaSlot(String(input.slot || ""));
   if (!slot) redirect("/admin?section=photos&saved=photo-error");
-  const home = slotHome(slot.group);
+  const home = slotHome(slot.group, slot.id);
   const failed = `${home}&saved=photo-error&slot=${slot.id}#photo-${slot.id}`;
   const path = String(input.path || "");
   if (!isObjectPathFor(slot.id, path)) redirect(failed);
@@ -134,6 +155,7 @@ export async function commitMedia(input: { slot: string; path: string; name: str
   const data = { filename, mime: stored.mime, bytes: null, path, size: stored.size, width: dimension(input.width), height: dimension(input.height) };
   await prisma.mediaAsset.upsert({ where: { slot: slot.id }, create: { slot: slot.id, ...data }, update: data });
   if (before?.path && before.path !== path) await removeObjects([before.path]);
+  await attachAccessoryPhoto(slot.id);
   updateTag(SITE_CONTENT_TAG);
   await audit(desk, "Uploaded a photo", slot.label);
   redirect(`${home}&saved=${slot.id}&t=${Date.now()}#photo-${slot.id}`);
@@ -151,7 +173,7 @@ export async function removeMedia(form: FormData) {
   if (before?.path) await removeObjects([before.path]);
   updateTag(SITE_CONTENT_TAG);
   await audit(desk, "Went back to the built-in photo", slot.label);
-  const home = slotHome(slot.group);
+  const home = slotHome(slot.group, slot.id);
   redirect(`${home}&saved=removed-${slot.id}&t=${Date.now()}#photo-${slot.id}`);
 }
 
@@ -385,44 +407,108 @@ export async function signOutOtherDesks() {
   redirect(`/admin?section=settings&saved=others&n=${count}#sessions`);
 }
 
-// Saves a model's accessory list: up to 8 rows; a row without a name is left out (its photo
-// slot is kept for when the row is filled again).
-export async function saveAccessories(form: FormData) {
-  const desk = await requireAdmin();
-  if (!desk) redirect("/admin/login");
-  const raw = String(form.get("model") || "");
-  if (!isModelId(raw)) redirect("/admin?section=models");
-  const id: ModelId = raw;
-  const items = Array.from({ length: ACCESSORY_ROWS }, (_, index) => {
-    const n = index + 1;
-    const icon = String(form.get(`a${n}_icon`) || "");
-    return {
-      n,
-      name: clean(form.get(`a${n}_name`)).slice(0, 40),
-      note: clean(form.get(`a${n}_note`)).slice(0, 120),
-      price: clean(form.get(`a${n}_price`)).slice(0, 30),
-      icon: (ACCESSORY_ICON_IDS as string[]).includes(icon) ? icon : "bag",
-    };
-  }).filter((item) => item.name);
-  const parsed = accessoryListSchema.safeParse(items);
-  if (!parsed.success) redirect(`/admin?section=models&model=${id}&saved=acc-error#accessories`);
-  const value = JSON.stringify(parsed.data);
-  await prisma.siteSetting.upsert({ where: { key: accessoryKey(id) }, create: { key: accessoryKey(id), value }, update: { value } });
-  updateTag(SITE_CONTENT_TAG);
-  await audit(desk, "Saved accessories", id.toUpperCase());
-  redirect(`/admin?section=models&model=${id}&saved=accessories#accessories`);
+// ---------- Accessories (admin: Accessories) ----------
+
+const ACC_HOME = "/admin?section=accessories";
+
+function readAccessoryForm(form: FormData) {
+  const models = MODEL_IDS.filter((id) => form.get(`m_${id}`) === "on");
+  return {
+    name: clean(form.get("name")).slice(0, ACCESSORY_LIMITS.name),
+    category: String(form.get("category") || ""),
+    note: clean(form.get("note")).slice(0, ACCESSORY_LIMITS.note),
+    price: clean(form.get("price")).slice(0, ACCESSORY_LIMITS.price),
+    models,
+    hidden: form.get("hidden") === "on",
+  };
 }
 
-// Puts a model's accessories back to the built-in list.
-export async function resetAccessories(form: FormData) {
+// Adds an accessory (no id) at the end of the list, or saves one (id). Photos are added after.
+export async function saveAccessory(form: FormData) {
   const desk = await requireAdmin();
   if (!desk) redirect("/admin/login");
-  const raw = String(form.get("model") || "");
-  if (!isModelId(raw)) redirect("/admin?section=models");
-  await prisma.siteSetting.deleteMany({ where: { key: accessoryKey(raw) } });
+  const id = String(form.get("id") || "");
+  const data = readAccessoryForm(form);
+  const back = (code: string, item?: string) => redirect(`${ACC_HOME}&saved=${code}${item ? `&item=${item}#acc-${item}` : "#new-accessory"}`);
+  if (data.name.length < 2) back("acc-name", id || undefined);
+  if (!isAccessoryCategory(data.category)) back("acc-error", id || undefined);
+  if (data.models.length === 0) back("acc-models", id || undefined);
+  if (id) {
+    const found = await prisma.accessory.findUnique({ where: { id }, select: { id: true } });
+    if (!found) redirect(`${ACC_HOME}&saved=acc-missing`);
+    await prisma.accessory.update({ where: { id }, data });
+    updateTag(SITE_CONTENT_TAG);
+    await audit(desk, "Saved an accessory", data.name);
+    redirect(`${ACC_HOME}&saved=acc-saved&item=${id}#acc-${id}`);
+  }
+  const last = await prisma.accessory.aggregate({ _max: { position: true } });
+  const created = await prisma.accessory.create({ data: { ...data, hidden: false, photos: [], position: (last._max.position ?? 0) + 1 } });
   updateTag(SITE_CONTENT_TAG);
-  await audit(desk, "Reset accessories to the original", raw.toUpperCase());
-  redirect(`/admin?section=models&model=${raw}&saved=acc-reset#accessories`);
+  await audit(desk, "Added an accessory", data.name);
+  redirect(`${ACC_HOME}&saved=acc-new&item=${created.id}#acc-${created.id}`);
+}
+
+// Deletes an accessory and every photo uploaded for it. Built-in photo files stay in the site.
+export async function deleteAccessory(form: FormData) {
+  const desk = await requireAdmin();
+  if (!desk) redirect("/admin/login");
+  const id = String(form.get("id") || "");
+  const item = await prisma.accessory.findUnique({ where: { id }, select: { name: true } });
+  if (!item) redirect(`${ACC_HOME}&saved=acc-missing`);
+  const prefix = `acc-item-${id}-`;
+  const uploads = await prisma.mediaAsset.findMany({ where: { slot: { startsWith: prefix } }, select: { path: true } });
+  await prisma.$transaction([prisma.mediaAsset.deleteMany({ where: { slot: { startsWith: prefix } } }), prisma.accessory.delete({ where: { id } })]);
+  const paths = uploads.map((upload) => upload.path).filter((path): path is string => Boolean(path));
+  if (paths.length) await removeObjects(paths);
+  updateTag(SITE_CONTENT_TAG);
+  await audit(desk, "Deleted an accessory", item.name);
+  redirect(`${ACC_HOME}&saved=acc-deleted`);
+}
+
+// Moves an accessory one place up or down in the list the model pages show.
+export async function moveAccessory(form: FormData) {
+  const desk = await requireAdmin();
+  if (!desk) redirect("/admin/login");
+  const id = String(form.get("id") || "");
+  const up = form.get("dir") === "up";
+  const all = await prisma.accessory.findMany({ orderBy: [{ position: "asc" }, { createdAt: "asc" }], select: { id: true, name: true } });
+  const from = all.findIndex((item) => item.id === id);
+  const to = from + (up ? -1 : 1);
+  if (from < 0 || to < 0 || to >= all.length) redirect(`${ACC_HOME}&item=${id}#acc-${id}`);
+  [all[from], all[to]] = [all[to], all[from]];
+  await prisma.$transaction(all.map((item, index) => prisma.accessory.update({ where: { id: item.id }, data: { position: index + 1 } })));
+  updateTag(SITE_CONTENT_TAG);
+  await audit(desk, up ? "Moved an accessory up" : "Moved an accessory down", all[to].name);
+  redirect(`${ACC_HOME}&saved=acc-moved&item=${id}#acc-${id}`);
+}
+
+// Photo tools on an accessory: make one the cover (first), or remove it. Removing an upload
+// also deletes the file; removing a built-in photo only takes it off this accessory.
+export async function accessoryPhoto(form: FormData) {
+  const desk = await requireAdmin();
+  if (!desk) redirect("/admin/login");
+  const id = String(form.get("id") || "");
+  const photo = String(form.get("photo") || "");
+  const action = String(form.get("do") || "");
+  const item = await prisma.accessory.findUnique({ where: { id }, select: { name: true, photos: true } });
+  if (!item || !item.photos.includes(photo)) redirect(`${ACC_HOME}&item=${id}#acc-${id}`);
+  if (action === "cover") {
+    await prisma.accessory.update({ where: { id }, data: { photos: [photo, ...item.photos.filter((entry) => entry !== photo)] } });
+    updateTag(SITE_CONTENT_TAG);
+    await audit(desk, "Changed an accessory's cover photo", item.name);
+    redirect(`${ACC_HOME}&saved=acc-cover&item=${id}#acc-${id}`);
+  }
+  if (action !== "remove") redirect(`${ACC_HOME}&item=${id}#acc-${id}`);
+  await prisma.accessory.update({ where: { id }, data: { photos: item.photos.filter((entry) => entry !== photo) } });
+  const slot = photoSlotOf(photo);
+  if (slot && parseAccessorySlot(slot)?.id === id) {
+    const before = await prisma.mediaAsset.findUnique({ where: { slot }, select: { path: true } });
+    await prisma.mediaAsset.deleteMany({ where: { slot } });
+    if (before?.path) await removeObjects([before.path]);
+  }
+  updateTag(SITE_CONTENT_TAG);
+  await audit(desk, "Removed an accessory photo", item.name);
+  redirect(`${ACC_HOME}&saved=acc-photo-removed&item=${id}#acc-${id}`);
 }
 
 // Blocks or unblocks an account. Customers and retailers: any desk user. Staff logins: only the

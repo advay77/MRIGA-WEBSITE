@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useModels, useSiteContent } from "@/components/site-content";
-import { ACCESSORY_ICONS } from "@/lib/accessories";
+import { ACCESSORY_CATEGORIES, type AccessoryItem } from "@/lib/accessories";
 import { STORY_PARTS, STORY_VIEWS } from "@/lib/spec-story";
 import { WARRANTY, type ModelId } from "@/lib/specs";
 import { whatsappLink } from "@/lib/whatsapp";
@@ -151,14 +151,26 @@ export function SpecStory({ model }: { model: ModelId }) {
   );
 }
 
-// Model page, after the specifications: the accessories the desk lists for this model.
+// Model page, after the specifications: the accessories the desk lists for this model
+// (admin: Accessories). Category chips and a short first view keep a long list tidy.
+const ACC_FIRST_VIEW = 8;
+
 export function Accessories({ model }: { model: ModelId }) {
   const { specs, accessories } = useModels();
   const content = useSiteContent();
+  const [category, setCategory] = useState("all");
+  const [open, setOpen] = useState(false);
   const items = accessories[model];
   const name = specs[model].name;
   if (items.length === 0) return null;
+  const categories = ACCESSORY_CATEGORIES.filter((entry) => items.some((item) => item.category === entry.id));
+  const shown = category === "all" ? items : items.filter((item) => item.category === category);
+  const visible = open ? shown : shown.slice(0, ACC_FIRST_VIEW);
   const all = whatsappLink(content.whatsapp, `Hi MRIGA, I'd like to know about accessories for the ${name}.`);
+  const pick = (id: string) => {
+    setCategory(id);
+    setOpen(false);
+  };
   return (
     <section className="sec acc-sec" aria-labelledby="acc-title">
       <div className="wrap">
@@ -166,33 +178,84 @@ export function Accessories({ model }: { model: ModelId }) {
           <div>
             <div className="kicker">Accessories</div>
             <h2 className="h2" id="acc-title">Make your {name} yours.</h2>
-            <p className="sub">Add-ons that fit {name}. Ask the showroom on WhatsApp for price and stock.</p>
+            <p className="sub">Bags, keychains and little extras to ride with. Ask the showroom on WhatsApp for price and stock.</p>
           </div>
           {all ? <a className="btn btn-g" href={all} target="_blank" rel="noopener">Ask about all accessories</a> : null}
         </div>
+        {categories.length > 1 ? (
+          <div className="acc-chips" role="group" aria-label="Show accessories by type">
+            <button type="button" aria-pressed={category === "all"} onClick={() => pick("all")}>All <span>{items.length}</span></button>
+            {categories.map((entry) => (
+              <button key={entry.id} type="button" aria-pressed={category === entry.id} onClick={() => pick(entry.id)}>
+                {entry.label} <span>{items.filter((item) => item.category === entry.id).length}</span>
+              </button>
+            ))}
+          </div>
+        ) : null}
         <ul className="acc-grid">
-          {items.map((item, index) => {
-            const ask = whatsappLink(content.whatsapp, `Hi MRIGA, I'd like to know about the ${item.name} for the ${name}.`);
-            const icon = ACCESSORY_ICONS[item.icon] ?? ACCESSORY_ICONS.bag;
-            return (
-              <li key={item.n} className="acc-card" data-reveal style={{ ["--i" as string]: index % 4 }}>
-                <div className="acc-pic">
-                  {item.photo ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- dynamic /media route
-                    <img src={item.photo} alt={item.name} loading="lazy" decoding="async" />
-                  ) : (
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icon.path} /></svg>
-                  )}
-                </div>
-                <h3>{item.name}</h3>
-                {item.note ? <p>{item.note}</p> : null}
-                <span className="acc-price">{item.price || "Ask for price"}</span>
-                {ask ? <a className="acc-ask" href={ask} target="_blank" rel="noopener">Ask on WhatsApp</a> : null}
-              </li>
-            );
-          })}
+          {visible.map((item) => <AccessoryCard key={item.id} item={item} model={name} whatsapp={content.whatsapp} />)}
         </ul>
+        {shown.length > ACC_FIRST_VIEW ? (
+          <div className="acc-more">
+            <button type="button" className="btn btn-g" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+              {open ? "Show fewer" : `Show all ${shown.length}`}
+            </button>
+          </div>
+        ) : null}
       </div>
     </section>
+  );
+}
+
+function AccessoryCard({ item, model, whatsapp }: { item: AccessoryItem; model: string; whatsapp: string }) {
+  const ask = whatsappLink(whatsapp, `Hi MRIGA, I'd like to know about the ${item.name} for the ${model}.`);
+  return (
+    <li className="acc-card">
+      <AccessoryPhotos photos={item.photos} name={item.name} />
+      <div className="acc-body">
+        <h3>{item.name}</h3>
+        {item.note ? <p>{item.note}</p> : null}
+        <div className="acc-foot">
+          <span className="acc-price">{item.price || "Ask for price"}</span>
+          {ask ? <a className="acc-ask" href={ask} target="_blank" rel="noopener" aria-label={`Ask about the ${item.name} on WhatsApp`}>Ask on WhatsApp</a> : null}
+        </div>
+      </div>
+    </li>
+  );
+}
+
+// Swipe or tap through an accessory's photos; one photo shows without any controls.
+function AccessoryPhotos({ photos, name }: { photos: string[]; name: string }) {
+  const track = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState(0);
+  const go = (index: number) => {
+    const element = track.current;
+    if (element) element.scrollTo({ left: index * element.clientWidth, behavior: "smooth" });
+  };
+  const many = photos.length > 1;
+  return (
+    <div className="acc-pic">
+      <div className="acc-track" ref={track} onScroll={(event) => setAt(Math.round(event.currentTarget.scrollLeft / Math.max(1, event.currentTarget.clientWidth)))}>
+        {photos.map((src, index) => (
+          // eslint-disable-next-line @next/next/no-img-element -- built-in files and the dynamic /media route
+          <img key={src} src={src} alt={index === 0 ? name : `${name}, photo ${index + 1}`} loading="lazy" decoding="async" draggable={false} />
+        ))}
+      </div>
+      {many ? (
+        <>
+          <button type="button" className="acc-nav prev" aria-label={`Previous photo of ${name}`} disabled={at === 0} onClick={() => go(at - 1)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+          </button>
+          <button type="button" className="acc-nav next" aria-label={`Next photo of ${name}`} disabled={at >= photos.length - 1} onClick={() => go(at + 1)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+          </button>
+          <div className="acc-dots">
+            {photos.map((src, index) => (
+              <button key={src} type="button" aria-label={`Photo ${index + 1} of ${photos.length}`} aria-current={index === at ? "true" : undefined} onClick={() => go(index)} />
+            ))}
+          </div>
+        </>
+      ) : null}
+    </div>
   );
 }

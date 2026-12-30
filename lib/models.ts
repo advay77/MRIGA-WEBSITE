@@ -7,7 +7,7 @@ import { RIVA_COLOUR_LINE } from "@/lib/riva";
 import { VIRA_COLOUR_LINE } from "@/lib/vira";
 import { MEDIA_SLOTS } from "@/lib/site-copy";
 import { MODEL_IDS, SPECS, type ModelId, type ModelSpec } from "@/lib/specs";
-import { DEFAULT_ACCESSORIES, accessoryListSchema, accessorySlotId, type Accessory, type AccessoryItem } from "@/lib/accessories";
+import type { AccessoryItem } from "@/lib/accessories";
 
 // What the admin can change about a model. Stored as JSON in SiteSetting under "model:<id>";
 // anything missing falls back to lib/specs.json, so a bad or partial row never breaks a page.
@@ -34,22 +34,18 @@ export function modelSlots(id: ModelId) {
 async function readModels(): Promise<ModelsData> {
   const specs = { ...SPECS };
   const uploaded = new Set<string>();
-  const lists = Object.fromEntries(MODEL_IDS.map((id) => [id, DEFAULT_ACCESSORIES])) as Record<ModelId, Accessory[]>;
+  const accessories = Object.fromEntries(MODEL_IDS.map((id) => [id, [] as AccessoryItem[]])) as Record<ModelId, AccessoryItem[]>;
   try {
     const [rows, assets, accessoryRows] = await Promise.all([
       prisma.siteSetting.findMany({ where: { key: { startsWith: "model:" } }, select: { key: true, value: true } }),
       prisma.mediaAsset.findMany({ select: { slot: true } }),
-      prisma.siteSetting.findMany({ where: { key: { startsWith: "accessories:" } }, select: { key: true, value: true } }),
+      prisma.accessory.findMany({ where: { hidden: false }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], select: { id: true, name: true, category: true, note: true, price: true, models: true, photos: true } }),
     ]);
+    // An accessory shows only once it has a photo, so a half-made one never looks broken.
     for (const row of accessoryRows) {
-      const id = row.key.slice("accessories:".length) as ModelId;
-      if (!MODEL_IDS.includes(id)) continue;
-      try {
-        const parsed = accessoryListSchema.safeParse(JSON.parse(row.value));
-        if (parsed.success) lists[id] = parsed.data;
-      } catch {
-        console.error(`accessories for ${id} are not valid JSON; using the defaults`);
-      }
+      if (row.photos.length === 0) continue;
+      const item: AccessoryItem = { id: row.id, name: row.name, category: row.category, note: row.note, price: row.price, photos: row.photos };
+      for (const id of MODEL_IDS) if (row.models.includes(id)) accessories[id].push(item);
     }
     for (const row of rows) {
       const id = row.key.slice("model:".length) as ModelId;
@@ -70,9 +66,6 @@ async function readModels(): Promise<ModelsData> {
   const photos = Object.fromEntries(
     MODEL_IDS.map((id) => [id, modelSlots(id).filter((slot) => id === "mira" || uploaded.has(slot.id) || slot.fallback !== "logo.png").map((slot) => slot.id)]),
   ) as Record<ModelId, string[]>;
-  const accessories = Object.fromEntries(
-    MODEL_IDS.map((id) => [id, lists[id].map((item) => ({ ...item, photo: uploaded.has(accessorySlotId(id, item.n)) ? `/media/${accessorySlotId(id, item.n)}` : null }))]),
-  ) as Record<ModelId, AccessoryItem[]>;
   return { specs, photos, accessories };
 }
 

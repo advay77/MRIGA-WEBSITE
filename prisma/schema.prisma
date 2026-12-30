@@ -196,3 +196,21 @@ model AuditLog {
   @@index([createdAt])
   @@index([actorId, createdAt])
 }
+
+// Accessories on the MIRA, RIVA and VIRA pages, run from the admin Accessories section.
+// photos: built-in files ("/accessories/…") or uploads ("/media/acc-item-<id>-<n>?v=…"), cover first.
+model Accessory {
+  id        String   @id @default(cuid())
+  name      String
+  category  String
+  note      String   @default("")
+  price     String   @default("")
+  models    String[]
+  photos    String[]
+  position  Int      @default(0)
+  hidden    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([position])
+}

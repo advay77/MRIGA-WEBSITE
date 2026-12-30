@@ -1,3 +1,5 @@
+import { parseAccessorySlot } from "@/lib/accessories";
+
 export const CONTENT_FIELDS = [
   { key: "phone", label: "Phone", fallback: "+91 73030 42004" },
   { key: "phoneHref", label: "Phone link (digits)", fallback: "+917303042004" },
@@ -94,10 +96,6 @@ export const MEDIA_SLOTS = [
   { id: "dealer-showroom-3", label: "The floor", group: "dealers", fallback: "dealers/showroom-3.webp" },
   { id: "dealer-showroom-4", label: "MIRA corner", group: "dealers", fallback: "dealers/showroom-4.webp" },
   { id: "dealer-showroom-5", label: "Logo wall", group: "dealers", fallback: "dealers/showroom-5.webp" },
-  // Accessory photos, one per accessory row (admin: Models → Accessories). No upload = an icon.
-  ...(["mira", "riva", "vira"] as const).flatMap((model) =>
-    Array.from({ length: 8 }, (_, index) => ({ id: `acc-${model}-${index + 1}`, label: `${model.toUpperCase()} accessory ${index + 1}`, group: `acc-${model}`, fallback: "logo.png" })),
-  ),
 ] as const;
 
 // Groups shown in the admin Photos section. Model galleries (mira, riva, vira) live in Models.
@@ -109,6 +107,12 @@ export const PHOTO_GROUPS = [
   { id: "mira-life", title: "MIRA moments", note: "Rider photos in the MIRA gallery on Explore, in this order. The first four also rotate on the Home MIRA card. Upload a tall photo (about 3:4)." },
 ] as const;
 
-export function mediaSlot(id: string) {
-  return MEDIA_SLOTS.find((slot) => slot.id === id) ?? null;
+export type MediaSlot = { id: string; label: string; group: string; fallback: string };
+
+// A fixed slot above, or an accessory photo slot (admin: Accessories), which is made per item.
+export function mediaSlot(id: string): MediaSlot | null {
+  const fixed = MEDIA_SLOTS.find((slot) => slot.id === id);
+  if (fixed) return fixed;
+  const accessory = parseAccessorySlot(id);
+  return accessory ? { id, label: `Accessory photo ${accessory.n}`, group: "accessory", fallback: "logo.png" } : null;
 }
