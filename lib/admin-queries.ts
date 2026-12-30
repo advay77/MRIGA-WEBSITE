@@ -34,7 +34,7 @@ export function applicationSearch(q: string, lead: string | null): Prisma.Dealer
       { reference: { contains: q.toUpperCase() } },
       { name: { contains: q, mode: "insensitive" } },
       { location: { contains: q, mode: "insensitive" } },
-      { model: { contains: q.toUpperCase() } },
+      { model: { contains: q, mode: "insensitive" } },
       ...(digits.length >= 3 ? [{ phone: { contains: digits } }] : []),
     ],
   };
@@ -50,8 +50,8 @@ export function telHref(phone: string) {
   return digits.length === 10 ? `+91${digits}` : `+${digits}`;
 }
 
-export function orderSearch(q: string, status: string | null): Prisma.OrderWhereInput {
-  const base = status ? { status } : {};
+export function orderSearch(q: string, status: string | null, kind: string | null = null): Prisma.OrderWhereInput {
+  const base = { ...(status ? { status } : {}), ...(kind ? { kind } : {}) };
   if (!q) return base;
   const digits = q.replace(/\D/g, "");
   return {

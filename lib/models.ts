@@ -42,7 +42,7 @@ async function readModels(): Promise<ModelsData> {
       Promise.all([
         prisma.siteSetting.findMany({ where: { key: { startsWith: "model:" } }, select: { key: true, value: true } }),
         prisma.mediaAsset.findMany({ select: { slot: true } }),
-        prisma.accessory.findMany({ where: { hidden: false }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], select: { id: true, name: true, category: true, note: true, price: true, models: true, photos: true } }),
+        prisma.accessory.findMany({ where: { hidden: false }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], select: { id: true, name: true, category: true, note: true, price: true, models: true, photos: true, inStock: true } }),
       ]),
     );
     // An accessory shows only once it has a photo, so a half-made one never looks broken.
@@ -50,7 +50,7 @@ async function readModels(): Promise<ModelsData> {
       if (row.photos.length === 0) continue;
       const models = MODEL_IDS.filter((id) => row.models.includes(id));
       if (models.length === 0) continue;
-      const item: AccessoryItem = { id: row.id, name: row.name, category: row.category, note: row.note, price: row.price, photos: row.photos, models };
+      const item: AccessoryItem = { id: row.id, name: row.name, category: row.category, note: row.note, price: row.price, photos: row.photos, models, inStock: row.inStock };
       accessoryList.push(item);
       for (const id of models) accessories[id].push(item);
     }

@@ -6,7 +6,7 @@ import { clearSession, getSession } from "@/lib/auth";
 import { SITE_CONTENT_TAG } from "@/lib/content";
 import { prisma } from "@/lib/db";
 import { clearLimit, hit, sameOrigin } from "@/lib/guards";
-import { ACCESSORY_LIMITS, isAccessoryCategory, parseAccessorySlot, photoSlotOf, uploadedPhoto } from "@/lib/accessories";
+import { ACCESSORY_LIMITS, ENQUIRY_KIND, enquiryPath, isAccessoryCategory, parseAccessorySlot, photoSlotOf, priceRupees, uploadedPhoto } from "@/lib/accessories";
 import { MODEL_IDS } from "@/lib/specs";
 import { randomInt } from "crypto";
 import { Prisma } from "@prisma/client";
@@ -457,12 +457,29 @@ export async function deleteAccessory(form: FormData) {
   if (!item) redirect(`${ACC_HOME}&saved=acc-missing`);
   const prefix = `acc-item-${id}-`;
   const uploads = await prisma.mediaAsset.findMany({ where: { slot: { startsWith: prefix } }, select: { path: true } });
-  await prisma.$transaction([prisma.mediaAsset.deleteMany({ where: { slot: { startsWith: prefix } } }), prisma.accessory.delete({ where: { id } })]);
+  await prisma.$transaction([
+    prisma.mediaAsset.deleteMany({ where: { slot: { startsWith: prefix } } }),
+    prisma.pageView.deleteMany({ where: { kind: ENQUIRY_KIND, path: enquiryPath(id) } }),
+    prisma.accessory.delete({ where: { id } }),
+  ]);
   const paths = uploads.map((upload) => upload.path).filter((path): path is string => Boolean(path));
   if (paths.length) await removeObjects(paths);
   updateTag(SITE_CONTENT_TAG);
   await audit(desk, "Deleted an accessory", item.name);
   redirect(`${ACC_HOME}&saved=acc-deleted`);
+}
+
+// Marks an accessory sold out (it stays on the site with a Sold out tag) or back in stock.
+export async function toggleAccessoryStock(form: FormData) {
+  const desk = await requireAdmin();
+  if (!desk) redirect("/admin/login");
+  const id = String(form.get("id") || "");
+  const item = await prisma.accessory.findUnique({ where: { id }, select: { name: true, inStock: true } });
+  if (!item) redirect(`${ACC_HOME}&saved=acc-missing`);
+  await prisma.accessory.update({ where: { id }, data: { inStock: !item.inStock } });
+  updateTag(SITE_CONTENT_TAG);
+  await audit(desk, item.inStock ? "Marked an accessory sold out" : "Marked an accessory back in stock", item.name);
+  redirect(`${ACC_HOME}&saved=${item.inStock ? "acc-sold" : "acc-stock"}&item=${id}#acc-${id}`);
 }
 
 // Moves an accessory one place up or down in the list the model pages show.
@@ -589,6 +606,8 @@ export async function saveOrder(form: FormData) {
     redirect(`/admin?section=orders&updated=${id}#order-${id}`);
   }
 
+  if (form.get("kind") === "ACCESSORY") return saveAccessorySale(desk, form, status, note);
+
   const name = clean(form.get("name")).slice(0, 80);
   const phone = normalizePhone(String(form.get("phone") || ""));
   const model = String(form.get("model") || "");
@@ -616,6 +635,40 @@ export async function saveOrder(form: FormData) {
   if (!created) fail("error");
   await audit(desk, `Recorded a sale: ${model}`, `${created.reference} · ${name}`);
   redirect(`/admin?section=orders&saved=order-new&updated=${created.id}${userId ? "&linked=1" : ""}#order-${created.id}`);
+}
+
+// An accessory sold at the showroom. Name and mobile are optional for a walk-in customer; the
+// amount defaults to the accessory's price times the quantity.
+async function saveAccessorySale(desk: Desk, form: FormData, status: string, note: string) {
+  const fail: (code: string) => never = (code) => redirect(`/admin?section=orders&saved=order-${code}#new-accessory-sale`);
+  const accessoryId = String(form.get("accessoryId") || "").slice(0, 40);
+  const accessory = accessoryId ? await prisma.accessory.findUnique({ where: { id: accessoryId }, select: { id: true, name: true, price: true } }) : null;
+  if (!accessory) fail("item");
+  const quantity = Math.min(Math.max(Number.parseInt(String(form.get("quantity") || "1"), 10) || 1, 1), 99);
+  const name = clean(form.get("name")).slice(0, 80) || "Walk-in customer";
+  const phoneRaw = String(form.get("phone") || "").trim();
+  const phone = phoneRaw ? normalizePhone(phoneRaw) : "";
+  if (phoneRaw && (phone.length < 10 || phone.length > 15)) fail("phone");
+  const colour = clean(form.get("colour")).slice(0, 40) || null;
+  const amountRaw = String(form.get("amount") || "").replace(/[^\d]/g, "");
+  const unit = priceRupees(accessory.price);
+  const amount = amountRaw ? Math.min(Number(amountRaw), 10_000_000) : unit !== null ? unit * quantity : null;
+  const account = phone ? await prisma.user.findUnique({ where: { phone }, select: { id: true, role: true } }) : null;
+  const userId = account && account.role !== "ADMIN" ? account.id : null;
+  let created: { id: string; reference: string } | null = null;
+  for (let attempt = 0; attempt < 3 && !created; attempt += 1) {
+    try {
+      created = await prisma.order.create({
+        data: { reference: orderReference(), kind: "ACCESSORY", accessoryId: accessory.id, model: accessory.name, quantity, name, phone, colour, amount, status, adminNote: note || null, userId, ...(status === "DELIVERED" ? { deliveredAt: new Date() } : {}) },
+        select: { id: true, reference: true },
+      });
+    } catch (error) {
+      if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")) throw error;
+    }
+  }
+  if (!created) fail("error");
+  await audit(desk, `Recorded an accessory sale: ${accessory.name} × ${quantity}`, `${created.reference} · ${name}`);
+  redirect(`/admin?section=orders&saved=order-new&updated=${created.id}${userId ? "&linked=1" : phone ? "" : "&walkin=1"}#order-${created.id}`);
 }
 
 // Deletes an order entered by mistake. The desk confirms in the browser first.

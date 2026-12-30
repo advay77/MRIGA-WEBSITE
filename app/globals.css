@@ -1105,6 +1105,10 @@ a.ulink{display:inline-flex;align-items:center;gap:6px}
 .acc-ask{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);color:var(--ink);font-weight:600;font-size:13px;text-decoration:none;white-space:nowrap;transition:background .3s,color .3s,border-color .3s}
 .acc-ask:hover,.acc-ask:focus-visible{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .acc-more{display:flex;justify-content:center;margin-top:26px}
+.acc-card{position:relative}
+.acc-sold{position:absolute;top:12px;left:12px;padding:5px 12px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:12px;font-weight:700;letter-spacing:.02em;pointer-events:none}
+.acc-card.sold .acc-track img{filter:grayscale(.55) opacity(.78)}
+.acc-card.sold .acc-price{color:var(--muted);text-decoration:line-through;text-decoration-thickness:1px}
 .acc-head-cta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px}
 .acc-empty{display:flex;flex-direction:column;align-items:flex-start;gap:16px;color:var(--muted)}
 .acc-band{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:center;gap:28px;margin:22px 0;padding:26px;border-radius:28px;background:var(--surface);border:1px solid var(--line);color:var(--ink);text-decoration:none;transition:border-color .3s,box-shadow .3s}

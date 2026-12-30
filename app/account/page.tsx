@@ -76,7 +76,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
     }),
     prisma.testRide.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, model: true, city: true, date: true, status: true, createdAt: true, confirmedAt: true } }),
     prisma.dealerApplication.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, reference: true, model: true, location: true, status: true, createdAt: true } }),
-    prisma.order.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, reference: true, model: true, colour: true, battery: true, amount: true, status: true, createdAt: true, deliveredAt: true } }),
+    prisma.order.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, reference: true, model: true, quantity: true, colour: true, battery: true, amount: true, status: true, createdAt: true, deliveredAt: true } }),
   ]);
   if (!user) redirect("/login");
   const retailer = user.role === "RETAILER";
@@ -102,7 +102,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
         return (
           <li key={order.id}>
             <div>
-              <b>{order.model}</b>{order.colour ? ` · ${order.colour}` : ""}{order.battery ? ` · ${order.battery}` : ""}
+              <b>{order.model}{order.quantity > 1 ? ` × ${order.quantity}` : ""}</b>{order.colour ? ` · ${order.colour}` : ""}{order.battery ? ` · ${order.battery}` : ""}
               <small>{order.reference} · booked {when(order.createdAt)}{order.amount !== null ? ` · ₹${order.amount.toLocaleString("en-IN")}` : ""}</small>
               {order.deliveredAt ? <small>Delivered {when(order.deliveredAt)}</small> : null}
             </div>

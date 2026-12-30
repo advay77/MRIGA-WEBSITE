@@ -71,19 +71,19 @@ model Session {
 }
 
 model TestRide {
-  id        String    @id @default(cuid())
-  name      String
-  phone     String
-  city      String
-  model     String
-  date      String?
-  userId    String?
-  user      User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
-  createdAt DateTime  @default(now())
+  id          String    @id @default(cuid())
+  name        String
+  phone       String
+  city        String
+  model       String
+  date        String?
+  userId      String?
+  user        User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt   DateTime  @default(now())
   // Desk follow-up. status: NEW | CONTACTED | COMPLETED | CANCELLED (lib/leads.ts).
-  status    String    @default("NEW")
-  adminNote String?
-  statusAt  DateTime?
+  status      String    @default("NEW")
+  adminNote   String?
+  statusAt    DateTime?
   // The ride time the desk fixed with the customer, shown on their My account page.
   confirmedAt DateTime?
 
@@ -159,28 +159,35 @@ model MediaAsset {
 // A scooter sold at the showroom, recorded by the desk. Linked to the customer's account when
 // the phone number matches one, so it shows on their My account page.
 model Order {
-  id          String    @id @default(cuid())
-  reference   String    @unique
+  id          String     @id @default(cuid())
+  reference   String     @unique
   userId      String?
-  user        User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user        User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
   name        String
   phone       String
   model       String
   colour      String?
   battery     String?
+  // SCOOTER (model = MIRA | RIVA | VIRA) or ACCESSORY (model = the accessory's name when sold).
+  kind        String     @default("SCOOTER")
+  quantity    Int        @default(1)
+  accessoryId String?
+  accessory   Accessory? @relation(fields: [accessoryId], references: [id], onDelete: SetNull)
   // Price in rupees, whole numbers.
   amount      Int?
   // BOOKED | DELIVERED | CANCELLED (lib/leads.ts).
-  status      String    @default("BOOKED")
+  status      String     @default("BOOKED")
   adminNote   String?
   deliveredAt DateTime?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
 
   @@index([createdAt])
   @@index([userId])
   @@index([phone])
   @@index([status, createdAt])
+  @@index([kind, createdAt])
+  @@index([accessoryId])
 }
 
 // Every change made on the desk: who did it, what, and to what. Names are copied in, so the
@@ -209,6 +216,9 @@ model Accessory {
   photos    String[]
   position  Int      @default(0)
   hidden    Boolean  @default(false)
+  // false shows a Sold out tag on the site; the accessory stays listed.
+  inStock   Boolean  @default(true)
+  orders    Order[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

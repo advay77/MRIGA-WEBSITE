@@ -64,7 +64,9 @@ export function AccessoryShelf({
           </div>
         ) : null}
         <ul className="acc-grid">
-          {visible.map((item) => <AccessoryCard key={item.id} item={item} href={whatsappLink(content.whatsapp, ask(item.name))} />)}
+          {visible.map((item) => (
+            <AccessoryCard key={item.id} item={item} href={whatsappLink(content.whatsapp, item.inStock ? ask(item.name) : `Hi MRIGA, please tell me when the ${item.name} is back in stock.`)} />
+          ))}
         </ul>
         {firstView !== null && shown.length > firstView ? (
           <div className="acc-more">
@@ -78,16 +80,30 @@ export function AccessoryShelf({
   );
 }
 
+// Counts a WhatsApp enquiry for the admin (Accessories → enquiries). Never blocks the link.
+function countEnquiry(id: string) {
+  try {
+    void fetch("/api/views", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "ask", path: id }), keepalive: true }).catch(() => undefined);
+  } catch {
+    // Counting is best effort.
+  }
+}
+
 function AccessoryCard({ item, href }: { item: AccessoryItem; href: string | null }) {
   return (
-    <li className="acc-card">
+    <li className={item.inStock ? "acc-card" : "acc-card sold"}>
       <AccessoryPhotos photos={item.photos} name={item.name} />
+      {item.inStock ? null : <span className="acc-sold">Sold out</span>}
       <div className="acc-body">
         <h3>{item.name}</h3>
         {item.note ? <p>{item.note}</p> : null}
         <div className="acc-foot">
           <span className="acc-price">{item.price || "Ask for price"}</span>
-          {href ? <a className="acc-ask" href={href} target="_blank" rel="noopener" aria-label={`Ask about the ${item.name} on WhatsApp`}>Ask on WhatsApp</a> : null}
+          {href ? (
+            <a className="acc-ask" href={href} target="_blank" rel="noopener" onClick={() => countEnquiry(item.id)} aria-label={item.inStock ? `Ask about the ${item.name} on WhatsApp` : `Ask on WhatsApp when the ${item.name} is back`}>
+              {item.inStock ? "Ask on WhatsApp" : "Ask when it's back"}
+            </a>
+          ) : null}
         </div>
       </div>
     </li>

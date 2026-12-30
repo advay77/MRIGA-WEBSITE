@@ -17,6 +17,7 @@ import "./admin.css";
 import { ConfirmSubmit, IssueLogin, PhotoPicker, StaffForm, SubmitButton } from "@/components/admin-controls";
 import { ModelsPanel } from "./models-panel";
 import { AccessoriesPanel } from "./accessories-panel";
+import { AccessorySaleForm } from "./accessory-sale-form";
 
 export const metadata: Metadata = { title: "MRIGA — Admin", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -128,7 +129,7 @@ async function loadActivity(section: Section, monthAgo: Date): Promise<ActivityR
 const PAGE_SIZE = 50;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-type Params = { section?: string; saved?: string; page?: string; q?: string; who?: string; status?: string; sort?: string; block?: string; slot?: string; t?: string; lead?: string; updated?: string; deleted?: string; model?: string; field?: string; n?: string; linked?: string; item?: string; show?: string };
+type Params = { section?: string; saved?: string; page?: string; q?: string; who?: string; status?: string; sort?: string; block?: string; slot?: string; t?: string; lead?: string; updated?: string; deleted?: string; model?: string; field?: string; n?: string; linked?: string; item?: string; show?: string; kind?: string; walkin?: string };
 
 function pageOf(value: string | undefined) {
   const page = Number(value);
@@ -246,6 +247,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
   const sortFilter: Record<string, string> = accountSort !== "new" ? { sort: accountSort } : {};
 
   const accessoryCount = await prisma.accessory.count();
+  // Orders: what an accessory sale can be, and the Scooters / Accessories filter.
+  const orderKind = params.kind === "ACCESSORY" || params.kind === "SCOOTER" ? params.kind : null;
+  const kindGroups = section === "orders" && orderKind ? await prisma.order.groupBy({ by: ["status"], where: { kind: orderKind }, _count: { _all: true } }) : null;
+  const saleItems = section === "orders" ? await prisma.accessory.findMany({ orderBy: [{ position: "asc" }, { createdAt: "asc" }], select: { id: true, name: true, price: true, inStock: true } }) : [];
   const photoSlots = MEDIA_SLOTS.filter((slot) => PHOTO_GROUPS.some((group) => group.id === slot.group)).map((slot) => slot.id);
   const now = new Date();
   const ownerEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase() || null;
@@ -258,8 +263,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
     prisma.order.groupBy({ by: ["status"], _count: { _all: true } }),
     section === "orders"
       ? prisma.$transaction([
-          prisma.order.count({ where: orderSearch(q, lead) }),
-          prisma.order.findMany({ where: orderSearch(q, lead), orderBy: { createdAt: "desc" }, skip, take: PAGE_SIZE, include: { user: { select: { name: true, role: true } } } }),
+          prisma.order.count({ where: orderSearch(q, lead, orderKind) }),
+          prisma.order.findMany({ where: orderSearch(q, lead, orderKind), orderBy: { createdAt: "desc" }, skip, take: PAGE_SIZE, include: { user: { select: { name: true, role: true } } } }),
         ])
       : null,
     section === "overview"
@@ -337,6 +342,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
   const rideByStatus = countByStatus(rideGroups);
   const applicationByStatus = countByStatus(applicationGroups);
   const orderByStatus = countByStatus(orderGroups);
+  // Status chip counts follow the Scooters / Accessories filter; the menu count stays all orders.
+  const chipByStatus = kindGroups ? countByStatus(kindGroups) : orderByStatus;
   const rideCount = rideByStatus.all;
   const applicationCount = applicationByStatus.all;
   const newLeads = (rideByStatus.NEW ?? 0) + (applicationByStatus.NEW ?? 0);
@@ -588,7 +595,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
               <p>Add it when a scooter is booked or handed over at the showroom. If the mobile number matches a customer account, the order shows on their My account page.</p>
               {params.saved && ORDER_NOTES[params.saved] ? (
                 <p className={ORDER_NOTES[params.saved].bad ? "desk-note bad" : "desk-note"} role={ORDER_NOTES[params.saved].bad ? "alert" : "status"}>
-                  {ORDER_NOTES[params.saved].text}{params.saved === "order-new" ? (params.linked ? " Linked to their account." : " No account has this number, so it is kept on the desk only.") : ""}
+                  {ORDER_NOTES[params.saved].text}{params.saved === "order-new" ? (params.linked ? " Linked to their account." : params.walkin ? " Saved as a walk-in sale." : " No account has this number, so it is kept on the desk only.") : ""}
                 </p>
               ) : null}
               <form className="form" action={saveOrder}>
@@ -605,26 +612,38 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
                 <SubmitButton className="btn btn-p" pending="Saving…">Save sale</SubmitButton>
               </form>
             </section>
+            <AccessorySaleForm items={saleItems} />
             <section className="desk-panel">
               <h2>{orders[0]} {orders[0] === 1 ? "order" : "orders"}{matching}</h2>
-              <div className="desk-chips" aria-label="Filter by status">
-                <Link className={lead ? undefined : "on"} aria-current={lead ? undefined : "true"} href={`/admin?${new URLSearchParams({ section, ...(q ? { q } : {}) })}`}>All <span>{orderByStatus.all}</span></Link>
-                {ORDER_STATUSES.map((status) => (
-                  <Link key={status.id} className={lead === status.id ? "on" : undefined} aria-current={lead === status.id ? "true" : undefined} href={`/admin?${new URLSearchParams({ section, ...(q ? { q } : {}), lead: status.id })}`}>{status.label} <span>{orderByStatus[status.id] ?? 0}</span></Link>
+              <div className="desk-chips" aria-label="Filter by what was sold">
+                {([[null, "Everything"], ["SCOOTER", "Scooters"], ["ACCESSORY", "Accessories"]] as const).map(([id, label]) => (
+                  <Link key={label} className={orderKind === id ? "on" : undefined} aria-current={orderKind === id ? "true" : undefined} href={`/admin?${new URLSearchParams({ section, ...(q ? { q } : {}), ...(lead ? { lead } : {}), ...(id ? { kind: id } : {}) })}`}>{label}</Link>
                 ))}
               </div>
-              <SearchBar section={section} q={q} placeholder="Reference, name, phone, or model" extra={lead ? { lead } : {}} />
+              <div className="desk-chips" aria-label="Filter by status">
+                <Link className={lead ? undefined : "on"} aria-current={lead ? undefined : "true"} href={`/admin?${new URLSearchParams({ section, ...(q ? { q } : {}), ...(orderKind ? { kind: orderKind } : {}) })}`}>All <span>{chipByStatus.all}</span></Link>
+                {ORDER_STATUSES.map((status) => (
+                  <Link key={status.id} className={lead === status.id ? "on" : undefined} aria-current={lead === status.id ? "true" : undefined} href={`/admin?${new URLSearchParams({ section, ...(q ? { q } : {}), lead: status.id, ...(orderKind ? { kind: orderKind } : {}) })}`}>{status.label} <span>{chipByStatus[status.id] ?? 0}</span></Link>
+                ))}
+              </div>
+              <SearchBar section={section} q={q} placeholder="Reference, name, phone, model or accessory" extra={{ ...(lead ? { lead } : {}), ...(orderKind ? { kind: orderKind } : {}) }} />
               {params.deleted ? <p className="desk-note" role="status">Order deleted.</p> : null}
               {orders[1].length === 0 ? <Empty>{q ? "No orders match that search." : "No orders yet. Record the first sale above."}</Empty> : (
                 <div className="desk-table">
                   <table className="admin-table cards">
-                    <thead><tr><th>Booked</th><th>Customer</th><th>Scooter</th><th>Price</th><th>Account</th><th>Status</th></tr></thead>
+                    <thead><tr><th>Booked</th><th>Customer</th><th>Item</th><th>Price</th><th>Account</th><th>Status</th></tr></thead>
                     <tbody>
                       {orders[1].map((order) => (
                         <tr key={order.id} id={`order-${order.id}`} className={params.updated === order.id ? "just-saved" : undefined}>
                           <td data-label="Booked"><Ago date={order.createdAt} /><br /><small>{order.reference}</small></td>
                           <td data-label="Customer"><b>{order.name}</b><br /><PhoneLinks phone={order.phone} message={`Hi ${order.name.split(" ")[0]}, this is MRIGA about your ${order.model} (${order.reference}).`} /></td>
-                          <td data-label="Scooter"><b>{order.model}</b><br /><small>{[order.colour, order.battery].filter(Boolean).join(" · ") || "—"}</small></td>
+                          <td data-label="Item">
+                            {order.kind === "ACCESSORY" ? (
+                              <><b>{order.model}{order.quantity > 1 ? ` × ${order.quantity}` : ""}</b><br /><small>{["Accessory", order.colour].filter(Boolean).join(" · ")}</small></>
+                            ) : (
+                              <><b>{order.model}</b><br /><small>{[order.colour, order.battery].filter(Boolean).join(" · ") || "—"}</small></>
+                            )}
+                          </td>
                           <td data-label="Price">{rupees(order.amount)}</td>
                           <td data-label="Account">{order.user ? <>{order.user.name}<br /><small>{ROLE_LABEL[order.user.role] ?? order.user.role}</small></> : <small>No account</small>}</td>
                           <td data-label="Status">
@@ -649,7 +668,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
                   </table>
                 </div>
               )}
-              <Pager section={section} q={q} page={page} total={orders[0]} extra={lead ? { lead } : {}} />
+              <Pager section={section} q={q} page={page} total={orders[0]} extra={{ ...(lead ? { lead } : {}), ...(orderKind ? { kind: orderKind } : {}) }} />
             </section>
           </div>
         ) : null}
@@ -1009,6 +1028,7 @@ function LeadForm({ kind, id, status, note, statusAt, confirmedAt = null, back, 
 
 // Call and WhatsApp links for a lead's number, so the desk can reply straight from the list.
 function PhoneLinks({ phone, message }: { phone: string; message: string }) {
+  if (!phone) return <small>No mobile</small>;
   const chat = whatsappLink(phone, message);
   return (
     <span className="phone-links">
@@ -1062,5 +1082,6 @@ const ORDER_NOTES: Record<string, { text: string; bad?: boolean }> = {
   "order-new": { text: "Sale saved." },
   "order-name": { text: "Enter the customer's name.", bad: true },
   "order-phone": { text: "Enter a 10-digit mobile number.", bad: true },
+  "order-item": { text: "Choose the accessory that was sold.", bad: true },
   "order-error": { text: "Could not save. Check the details and try again.", bad: true },
 };

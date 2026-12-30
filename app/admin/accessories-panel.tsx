@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { accessoryPhoto, deleteAccessory, moveAccessory, saveAccessory, saveMedia } from "@/lib/admin-actions";
-import { ACCESSORY_CATEGORIES, ACCESSORY_LIMITS, categoryLabel, nextPhotoSlot, photoSlotOf } from "@/lib/accessories";
+import { accessoryPhoto, deleteAccessory, moveAccessory, saveAccessory, saveMedia, toggleAccessoryStock } from "@/lib/admin-actions";
+import { ACCESSORY_CATEGORIES, ACCESSORY_LIMITS, ENQUIRY_KIND, categoryLabel, enquiryPath, nextPhotoSlot, photoSlotOf } from "@/lib/accessories";
 import { ConfirmSubmit, PhotoPicker, SubmitButton } from "@/components/admin-controls";
 import { prisma } from "@/lib/db";
 import { MODEL_IDS, SPECS, isModelId } from "@/lib/specs";
@@ -16,6 +16,8 @@ const NOTES: Record<string, { text: string; bad?: boolean }> = {
   "acc-moved": { text: "Moved." },
   "acc-cover": { text: "Cover photo changed." },
   "acc-photo-removed": { text: "Photo removed." },
+  "acc-sold": { text: "Marked sold out. The site shows a Sold out tag and an Ask when it's back button." },
+  "acc-stock": { text: "Back in stock. The Sold out tag is gone from the site." },
   "acc-name": { text: "Give the accessory a name of at least 2 letters.", bad: true },
   "acc-models": { text: "Tick at least one model to show it on.", bad: true },
   "acc-error": { text: "Something was not valid. Nothing was saved.", bad: true },
@@ -52,14 +54,32 @@ function Fields({ prefix, name = "", category = "bags", price = "", note = "", m
 
 // Admin: every accessory on the model pages, in site order. Add, edit, reorder, hide, delete,
 // and manage each one's photos (upload, make cover, remove).
-export async function AccessoriesPanel({ query }: { query: Query }) {
-  const all = await prisma.accessory.findMany({ orderBy: [{ position: "asc" }, { createdAt: "asc" }] });
-  return <AccessoriesView all={all} query={query} direct={storageEnabled()} />;
+const STATS_DAYS = 30;
+
+// Every accessory, with its WhatsApp enquiries and units sold in the last STATS_DAYS days.
+async function loadAccessories() {
+  const since = new Date(Date.now() - STATS_DAYS * 24 * 60 * 60 * 1000);
+  const [all, asks, sales] = await Promise.all([
+    prisma.accessory.findMany({ orderBy: [{ position: "asc" }, { createdAt: "asc" }] }),
+    prisma.pageView.groupBy({ by: ["path"], where: { kind: ENQUIRY_KIND, createdAt: { gte: since } }, _count: { id: true } }),
+    prisma.order.groupBy({ by: ["accessoryId"], where: { kind: "ACCESSORY", status: { not: "CANCELLED" }, createdAt: { gte: since } }, _sum: { quantity: true } }),
+  ]);
+  const enquiries = Object.fromEntries(all.map((item) => [item.id, asks.find((row) => row.path === enquiryPath(item.id))?._count.id ?? 0]));
+  const sold = Object.fromEntries(all.map((item) => [item.id, sales.find((row) => row.accessoryId === item.id)?._sum.quantity ?? 0]));
+  return { all, enquiries, sold };
 }
 
-type Row = { id: string; name: string; category: string; note: string; price: string; models: string[]; photos: string[]; hidden: boolean };
+export async function AccessoriesPanel({ query }: { query: Query }) {
+  const { all, enquiries, sold } = await loadAccessories();
+  return <AccessoriesView all={all} query={query} direct={storageEnabled()} enquiries={enquiries} sold={sold} />;
+}
 
-export function AccessoriesView({ all, query, direct }: { all: Row[]; query: Query; direct: boolean }) {
+type Row = { id: string; name: string; category: string; note: string; price: string; models: string[]; photos: string[]; hidden: boolean; inStock: boolean };
+
+export function AccessoriesView({ all, query, direct, enquiries, sold }: { all: Row[]; query: Query; direct: boolean; enquiries: Record<string, number>; sold: Record<string, number> }) {
+  const totalAsks = all.reduce((sum, item) => sum + (enquiries[item.id] ?? 0), 0);
+  const totalSold = all.reduce((sum, item) => sum + (sold[item.id] ?? 0), 0);
+  const topAsked = all.filter((item) => (enquiries[item.id] ?? 0) > 0).sort((a, b) => (enquiries[b.id] ?? 0) - (enquiries[a.id] ?? 0)).slice(0, 5);
   const show = query.show && isModelId(query.show) ? query.show : null;
   const list = show ? all.filter((item) => item.models.includes(show)) : all;
   const live = (item: Row) => !item.hidden && item.photos.length > 0;
@@ -77,6 +97,24 @@ export function AccessoriesView({ all, query, direct }: { all: Row[]; query: Que
           <Fields prefix="new" />
           <SubmitButton className="btn btn-p" pending="Adding…">Add accessory</SubmitButton>
         </form>
+      </section>
+
+      <section className="desk-panel" id="accessory-interest">
+        <h2>Interest in the last {STATS_DAYS} days</h2>
+        <p>An enquiry is a tap on Ask on WhatsApp on an accessory card. Sales come from accessory sales recorded in Orders.</p>
+        <div className="accd-stats">
+          <div><b>{totalAsks}</b><span>WhatsApp enquiries</span></div>
+          <div><b>{totalSold}</b><span>sold</span></div>
+          <div><b>{all.filter((item) => !item.inStock).length}</b><span>sold out now</span></div>
+        </div>
+        {topAsked.length ? (
+          <ol className="accd-top-asked">
+            {topAsked.map((item) => (
+              <li key={item.id}><a href={`#acc-${item.id}`}>{item.name}</a><span>{enquiries[item.id]} {enquiries[item.id] === 1 ? "enquiry" : "enquiries"}</span></li>
+            ))}
+          </ol>
+        ) : <p className="desk-note">No enquiries yet. They show here as people tap Ask on WhatsApp.</p>}
+        <Link className="btn btn-g btn-sm" href="/admin?section=orders&kind=ACCESSORY#new-accessory-sale">Record an accessory sale</Link>
       </section>
 
       <section className="desk-panel">
@@ -97,9 +135,17 @@ export function AccessoriesView({ all, query, direct }: { all: Row[]; query: Que
                 <div className="accd-top">
                   <div>
                     <b className="accd-name">{item.name}</b>
-                    <span className="accd-meta">{categoryLabel(item.category)} · {item.models.map((id) => (isModelId(id) ? SPECS[id].name : id)).join(", ") || "No model"}</span>
+                    <span className="accd-meta">{categoryLabel(item.category)} · {item.price || "No price"} · {item.models.map((id) => (isModelId(id) ? SPECS[id].name : id)).join(", ") || "No model"}</span>
+                    <span className="accd-meta">{enquiries[item.id] ?? 0} {(enquiries[item.id] ?? 0) === 1 ? "enquiry" : "enquiries"} · {sold[item.id] ?? 0} sold in {STATS_DAYS} days</span>
                   </div>
-                  {live(item) ? <span className="desk-pill ok">Live</span> : item.hidden ? <span className="desk-pill off">Hidden</span> : <span className="desk-pill wait">Needs a photo</span>}
+                  <div className="accd-state">
+                    {live(item) ? <span className="desk-pill ok">Live</span> : item.hidden ? <span className="desk-pill off">Hidden</span> : <span className="desk-pill wait">Needs a photo</span>}
+                    {item.inStock ? null : <span className="desk-pill bad">Sold out</span>}
+                    <form action={toggleAccessoryStock}>
+                      <input type="hidden" name="id" value={item.id} />
+                      <SubmitButton className="btn btn-l btn-sm" pending="Saving…">{item.inStock ? "Mark sold out" : "Back in stock"}</SubmitButton>
+                    </form>
+                  </div>
                 </div>
                 {mine ? <Note code={query.saved === "acc-saved" && item.hidden ? "acc-saved-hidden" : query.saved} /> : null}
                 {mine && query.saved === "photo-error" ? <p className="desk-note bad" role="alert">Use a JPG, PNG, or WEBP under {direct ? MAX_DIRECT_LABEL : MAX_UPLOAD_LABEL}.</p> : null}

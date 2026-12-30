@@ -21,7 +21,7 @@ export function categoryLabel(id: string) {
 export const ACCESSORY_LIMITS = { name: 40, note: 140, price: 30, photos: 8 } as const;
 
 // What a model page gets: only accessories that are not hidden and have at least one photo.
-export type AccessoryItem = { id: string; name: string; category: string; note: string; price: string; photos: string[]; models: ModelId[] };
+export type AccessoryItem = { id: string; name: string; category: string; note: string; price: string; photos: string[]; models: ModelId[]; inStock: boolean };
 export type AccessoriesByModel = Record<ModelId, AccessoryItem[]>;
 
 // Upload slots for accessory photos, used by the shared photo upload (sign → commit → /media).
@@ -42,4 +42,15 @@ export function nextPhotoSlot(id: string, photos: string[]) {
     if (!taken.has(slot)) return slot;
   }
   return null;
+}
+
+// WhatsApp enquiries ("Ask on WhatsApp" on a card) are stored as page views of kind "ask".
+export const ENQUIRY_KIND = "ask";
+export const enquiryPath = (id: string) => `accessory:${id}`;
+export const isAccessoryId = (value: unknown): value is string => typeof value === "string" && /^[a-z0-9-]{1,40}$/.test(value);
+
+// The rupee amount in a price the desk typed ("₹249" → 249), or null when there is no number.
+export function priceRupees(price: string) {
+  const digits = price.replace(/[^\d]/g, "");
+  return digits ? Number(digits) : null;
 }
