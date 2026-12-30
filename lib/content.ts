@@ -1,5 +1,5 @@
 import { unstable_cache } from "next/cache";
-import { prisma } from "@/lib/db";
+import { prisma, readWithRetry } from "@/lib/db";
 import { CONTENT_FIELDS, contentDefaults, type ContentKey, type SiteContent } from "@/lib/site-copy";
 
 export const SITE_CONTENT_TAG = "site-content";
@@ -9,7 +9,7 @@ const KNOWN = new Set<string>(CONTENT_FIELDS.map((field) => field.key));
 async function readSiteContent(): Promise<SiteContent> {
   const content = contentDefaults();
   try {
-    const rows = await prisma.siteSetting.findMany({ select: { key: true, value: true } });
+    const rows = await readWithRetry(() => prisma.siteSetting.findMany({ select: { key: true, value: true } }));
     for (const row of rows) {
       if (KNOWN.has(row.key) && row.value.trim()) content[row.key as ContentKey] = row.value;
     }

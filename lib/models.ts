@@ -1,6 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { z } from "zod";
-import { prisma } from "@/lib/db";
+import { prisma, readWithRetry } from "@/lib/db";
 import { SITE_CONTENT_TAG } from "@/lib/content";
 import { MIRA_COLOUR_LINE } from "@/lib/mira";
 import { RIVA_COLOUR_LINE } from "@/lib/riva";
@@ -38,11 +38,13 @@ async function readModels(): Promise<ModelsData> {
   const accessories = Object.fromEntries(MODEL_IDS.map((id) => [id, [] as AccessoryItem[]])) as Record<ModelId, AccessoryItem[]>;
   const accessoryList: AccessoryItem[] = [];
   try {
-    const [rows, assets, accessoryRows] = await Promise.all([
-      prisma.siteSetting.findMany({ where: { key: { startsWith: "model:" } }, select: { key: true, value: true } }),
-      prisma.mediaAsset.findMany({ select: { slot: true } }),
-      prisma.accessory.findMany({ where: { hidden: false }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], select: { id: true, name: true, category: true, note: true, price: true, models: true, photos: true } }),
-    ]);
+    const [rows, assets, accessoryRows] = await readWithRetry(() =>
+      Promise.all([
+        prisma.siteSetting.findMany({ where: { key: { startsWith: "model:" } }, select: { key: true, value: true } }),
+        prisma.mediaAsset.findMany({ select: { slot: true } }),
+        prisma.accessory.findMany({ where: { hidden: false }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], select: { id: true, name: true, category: true, note: true, price: true, models: true, photos: true } }),
+      ]),
+    );
     // An accessory shows only once it has a photo, so a half-made one never looks broken.
     for (const row of accessoryRows) {
       if (row.photos.length === 0) continue;

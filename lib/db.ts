@@ -17,3 +17,16 @@ export const prisma =
   });
 
 if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+
+// Runs a read again (up to 3 tries) when it fails, e.g. a pool timeout while the one connection
+// is busy. Public pages fall back to built-in content only after the last try.
+export async function readWithRetry<T>(read: () => Promise<T>, tries = 3): Promise<T> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await read();
+    } catch (error) {
+      if (attempt >= tries) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 400 * attempt));
+    }
+  }
+}

@@ -57,6 +57,9 @@ const nextConfig: NextConfig = {
       // Vercel itself rejects request bodies over 4.5MB.
       bodySizeLimit: "4.5mb",
     },
+    // The database URL allows one connection per server instance (Supabase pooler). Building many
+    // pages at once timed reads out and baked default content into them, so build two at a time.
+    staticGenerationMaxConcurrency: 2,
   },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
