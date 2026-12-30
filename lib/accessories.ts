@@ -21,7 +21,7 @@ export function categoryLabel(id: string) {
 export const ACCESSORY_LIMITS = { name: 40, note: 140, price: 30, photos: 8 } as const;
 
 // What a model page gets: only accessories that are not hidden and have at least one photo.
-export type AccessoryItem = { id: string; name: string; category: string; note: string; price: string; photos: string[] };
+export type AccessoryItem = { id: string; name: string; category: string; note: string; price: string; photos: string[]; models: ModelId[] };
 export type AccessoriesByModel = Record<ModelId, AccessoryItem[]>;
 
 // Upload slots for accessory photos, used by the shared photo upload (sign → commit → /media).

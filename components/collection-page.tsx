@@ -6,6 +6,7 @@ import { MIRA_COLOURS, MIRA_COLOUR_LINE, MIRA_MOMENTS } from "@/lib/mira";
 import { RIVA_COLOURS } from "@/lib/riva";
 import { VIRA_COLOURS } from "@/lib/vira";
 import { useModels, useSiteContent } from "@/components/site-content";
+import { AccessoryBand } from "@/components/accessory-shelf";
 
 const TABS = [
   { key: "all", label: "All" },
@@ -106,7 +107,7 @@ const SLIDES = {
 export function CollectionPage() {
   const [filter, setFilter] = useState<Filter>("all");
   const content = useSiteContent();
-  const { specs } = useModels();
+  const { specs, accessoryList } = useModels();
 
   const swatches = (colours: readonly { id: string; name: string; swatch: string }[]) => (
     <span className="xp-swatches is-dark" aria-label={`Colours: ${colours.map((colour) => colour.name).join(", ")}`}>
@@ -160,6 +161,8 @@ export function CollectionPage() {
             <Showcase id="vira" name={specs.vira.name} tagline={specs.vira.tagline} badge={specs.vira.status || "Mobile app · keyless"} slides={SLIDES.vira} chips={facts("vira")} cta={`Explore ${specs.vira.name} · ${SLIDES.vira.length} photos`} secondary={swatches(VIRA_COLOURS)} eager={filter === "vira"} />
           ) : null}
         </div>
+
+        <AccessoryBand items={accessoryList} />
 
         <div className="xp-ticker" aria-hidden="true">
           <div className="xp-track">

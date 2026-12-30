@@ -17,6 +17,7 @@ const NAV = [
   { href: "/about", label: "About Us" },
   { href: "/dealers", label: "Dealers" },
   { href: "/collection", label: "Explore" },
+  { href: "/accessories", label: "Accessories" },
   { href: "/contact", label: "Contact" },
 ];
 
@@ -24,6 +25,7 @@ function activeLabel(pathname: string) {
   if (pathname.startsWith("/about")) return "About Us";
   if (pathname.startsWith("/dealers")) return "Dealers";
   if (pathname.startsWith("/collection") || pathname.startsWith("/mira") || pathname.startsWith("/riva") || pathname.startsWith("/vira")) return "Explore";
+  if (pathname.startsWith("/accessories")) return "Accessories";
   if (pathname.startsWith("/contact")) return "Contact";
   if (pathname === "/") return "Home";
   return "";
@@ -240,6 +242,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
                 <li><Link href="/vira">VIRA</Link></li>
                 <li><Link href="/riva">RIVA</Link></li>
                 <li><Link href="/mira">MIRA</Link></li>
+                <li><Link href="/accessories">Accessories</Link></li>
                 <li><Link href="/contact">Contact</Link></li>
                 <li><Link href="/dealers">Become a Dealer</Link></li>
                 <li><a href="#book">Book Test Ride</a></li>

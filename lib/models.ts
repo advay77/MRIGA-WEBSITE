@@ -24,7 +24,8 @@ export type ModelOverride = z.infer<typeof modelOverrideSchema>;
 
 export const modelKey = (id: ModelId) => `model:${id}`;
 
-export type ModelsData = { specs: Record<ModelId, ModelSpec>; photos: Record<ModelId, string[]>; accessories: Record<ModelId, AccessoryItem[]> };
+// accessoryList: every live accessory in site order (the Accessories page); accessories: per model.
+export type ModelsData = { specs: Record<ModelId, ModelSpec>; photos: Record<ModelId, string[]>; accessories: Record<ModelId, AccessoryItem[]>; accessoryList: AccessoryItem[] };
 
 // Gallery slots for a model, in display order (lib/site-copy.ts MEDIA_SLOTS, group = model id).
 export function modelSlots(id: ModelId) {
@@ -35,6 +36,7 @@ async function readModels(): Promise<ModelsData> {
   const specs = { ...SPECS };
   const uploaded = new Set<string>();
   const accessories = Object.fromEntries(MODEL_IDS.map((id) => [id, [] as AccessoryItem[]])) as Record<ModelId, AccessoryItem[]>;
+  const accessoryList: AccessoryItem[] = [];
   try {
     const [rows, assets, accessoryRows] = await Promise.all([
       prisma.siteSetting.findMany({ where: { key: { startsWith: "model:" } }, select: { key: true, value: true } }),
@@ -44,8 +46,11 @@ async function readModels(): Promise<ModelsData> {
     // An accessory shows only once it has a photo, so a half-made one never looks broken.
     for (const row of accessoryRows) {
       if (row.photos.length === 0) continue;
-      const item: AccessoryItem = { id: row.id, name: row.name, category: row.category, note: row.note, price: row.price, photos: row.photos };
-      for (const id of MODEL_IDS) if (row.models.includes(id)) accessories[id].push(item);
+      const models = MODEL_IDS.filter((id) => row.models.includes(id));
+      if (models.length === 0) continue;
+      const item: AccessoryItem = { id: row.id, name: row.name, category: row.category, note: row.note, price: row.price, photos: row.photos, models };
+      accessoryList.push(item);
+      for (const id of models) accessories[id].push(item);
     }
     for (const row of rows) {
       const id = row.key.slice("model:".length) as ModelId;
@@ -66,7 +71,7 @@ async function readModels(): Promise<ModelsData> {
   const photos = Object.fromEntries(
     MODEL_IDS.map((id) => [id, modelSlots(id).filter((slot) => id === "mira" || uploaded.has(slot.id) || slot.fallback !== "logo.png").map((slot) => slot.id)]),
   ) as Record<ModelId, string[]>;
-  return { specs, photos, accessories };
+  return { specs, photos, accessories, accessoryList };
 }
 
 // Same tag as the site text: every admin save (text or photo) refreshes the public pages at once.
