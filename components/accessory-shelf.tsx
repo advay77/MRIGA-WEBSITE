@@ -45,7 +45,7 @@ export function AccessoryShelf({
             <div>
               <div className="kicker">Accessories</div>
               <h2 className="h2" id={headingId}>{title}</h2>
-              <p className="sub">Bags, keychains and little extras to ride with. Ask the showroom on WhatsApp for price and stock.</p>
+              <p className="sub">Bags, keychains and little extras to ride with. Order from the showroom on WhatsApp.</p>
             </div>
             <div className="acc-head-cta">
               {pageLink ? <Link className="btn btn-g" href="/accessories">See all accessories</Link> : null}
@@ -142,7 +142,7 @@ export function AccessoryBand({ items }: { items: AccessoryItem[] }) {
       <div className="acc-band-copy">
         <span className="kicker">Accessories</span>
         <b>{items.length} accessories to ride with</b>
-        <span>{sentence}. Ask the showroom for price and stock.</span>
+        <span>{sentence}. Order from the showroom on WhatsApp.</span>
         <span className="btn btn-p">See all accessories</span>
       </div>
       <div className="acc-band-pics" aria-hidden="true">

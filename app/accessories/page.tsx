@@ -4,7 +4,7 @@ import { AccessoriesPage } from "@/components/accessories-page";
 
 export const metadata: Metadata = {
   title: "MRIGA — Accessories",
-  description: "Bags, keychains, vanity cases and hair bows to ride with your MRIGA scooter. Ask the Rohini showroom on WhatsApp for price and stock.",
+  description: "Bags, keychains, vanity cases and bows to ride with your MRIGA scooter. Order from the Rohini showroom on WhatsApp.",
 };
 
 export default function Page() {

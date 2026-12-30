@@ -7,7 +7,7 @@ export const ACCESSORY_CATEGORIES = [
   { id: "bags", label: "Bags" },
   { id: "keychains", label: "Keychains and charms" },
   { id: "cases", label: "Vanity cases" },
-  { id: "hair", label: "Hair bows" },
+  { id: "hair", label: "Bows" },
   { id: "riding", label: "Riding gear" },
 ] as const;
 export type AccessoryCategory = (typeof ACCESSORY_CATEGORIES)[number]["id"];
